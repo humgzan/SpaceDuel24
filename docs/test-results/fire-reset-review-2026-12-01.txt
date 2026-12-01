@@ -1,0 +1,27 @@
+2026-12-01 fire-reset review validation
+Input revision: 880f5b5 + main ae67c4d + review fix (before commit)
+MPLAB X 6.35; XC16 2.10; PIC24F-GA-GB_DFP 1.11.479
+Host: Apple clang 21.0.0; C99; -Wall -Wextra -Werror; ASan + UBSan
+
+Original 880f5b5 with the new regression: expected failure reproduced
+Assertion: get(&state,0).pendingFire==0u after held/high-bounce/reset/low
+
+python3 -m unittest discover -s tests/joystick -p test_fire_reset.py -v
+PASS: held bounce at reset, stable release/repress exactly once, pending press,
+short release bounce and repeated resets, independent queue, diagnostics/calibration, clock wrap,
+already-confirmed release across long timestamp wrap and invalid arguments
+
+Existing joystick regression: PASS
+Existing mocked board/example integration regression: PASS
+Latest-main audio host regression: PASS
+XC16 standalone input demo build and HEX: PASS
+XC16 input-demo plus audio link (Timer1 and Timer3): PASS
+XC16 code/example and docs/examples compile: PASS
+MPLAB production build with local test harness in disposable copy: exit 0
+  Program: 8541 bytes; static data: 302 bytes
+MPLAB SNAP debug build with same isolated harness: exit 0
+  Program: 8541 bytes; static data: 382 bytes including debug reservations
+Compiler warnings/errors in these MPLAB builds: none
+Resource contract: 5 ms joystick polling and Timer2/Timer3 audio both preserved
+Team app/main.c, board/config_bits.c and standalone demo sources: unchanged
+Physical tests and timing measurements: Not run

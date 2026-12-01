@@ -32,7 +32,7 @@ Pin numbers are physical SPDIP package numbers.
 | 13 | VDD | Supply | Reserved |
 | 14 | RB5 / RP5 | Spare | Unassigned |
 | 15 | RB6 / RP6 | Spare | Unassigned |
-| 16 | RB7 / RP7 | OC1 audio output | Proposed |
+| 16 | RB7 / RP7 | OC1 audio output | Assigned |
 | 17 | RB8 / RP8 | SPI1 SCK output to TFT | Current code |
 | 18 | RB9 / RP9 | SPI1 SDO output to TFT | Current code |
 | 19 | DISVREG | Regulator control | Reserved |
@@ -62,7 +62,7 @@ The device provides 8 KB SRAM, five 16-bit timers, five output compare channels,
 | UART1 | Optional serial debug output | Add `code/drivers/uart.c/.h` if needed | Proposed reserve |
 | UART2 | Spare | TBD if used | Unassigned |
 | I2C1 / I2C2 | Spare | TBD if used | Unassigned |
-| OC1 | Audio square wave | `code/audio/audio.c` | Proposed |
+| OC1 | Audio PWM output on RB7/RP7 | `code/audio/audio.c` | Assigned |
 | OC2–OC5 | Spare | TBD if used | Unassigned |
 | IC1–IC5 | Spare | TBD if used | Unassigned |
 | External / change notification interrupts | Buttons will initially use polling | TBD if needed | Unassigned |
@@ -94,14 +94,14 @@ The following allocation is proposed.
 | Timer | Use | Setup location | Interrupt |
 | --- | --- | --- | --- |
 | Timer1 | Shared 1 ms time base | `code/board/board.c` | Enabled |
-| Timer2 | Audio PWM period for OC1 | `code/audio/audio.c` | Disabled for normal PWM operation |
-| Timer3 | Spare | TBD if used | Disabled |
+| Timer2 | Fixed 62.5 kHz PWM carrier for OC1 | `code/audio/audio.c` | Disabled |
+| Timer3 | 12.5 kHz audio sample clock | `code/audio/audio.c` | Enabled, priority 3 |
 | Timer4 | Spare | TBD if used | Disabled |
 | Timer5 | Spare | TBD if used | Disabled |
 
-The game countdown, joystick debounce, and audio sequence timing use the same shared timestamp.
+The game countdown and joystick debounce use the shared Timer1 timestamp. Audio playback advances in the Timer3 interrupt.
 
-Audio changes the Timer2 period to generate different notes. Other modules must not use Timer2 as a fixed time base.
+At `FCY = 16 MHz`, Timer2 and Timer3 use 1:1 prescalers with `PR2 = 255` and `PR3 = 1279`. Audio updates the OC1 duty cycle once per sample. Reserve Timer2, Timer3, and OC1 for audio. During board initialization, configure RB7 as an output and map OC1 to RP7 before calling `audio_init()`.
 
 For a confirmed `FCY = 16 MHz`, one possible Timer1 setup is:
 
@@ -123,6 +123,7 @@ If a 32-bit timer pair is needed later, reserve both timers before configuring t
 | ADC1 | Polling initially | `code/drivers/adc.c` | Disabled |
 | SPI1 | Polling initially | `code/drivers/spi.c` | Disabled |
 | Timer2 / OC1 | Hardware PWM | `code/audio/audio.c` | Disabled |
+| Timer3 | Mix one sample and update OC1 duty cycle | `code/audio/audio.c` | 3 |
 | UART1 RX/TX | Decide if serial logging is added | Future UART driver | TBD |
 
 Apply these rules when enabling an interrupt:
@@ -192,7 +193,7 @@ These are initial targets to check on hardware.
 | Update game state | Every 10 ms using elapsed time |
 | Refresh moving graphics | About 20 frames/s initially |
 | Update displayed countdown | When the displayed second changes |
-| Advance audio sequence | From the shared timestamp |
+| Advance audio playback | Every 80 µs via the Timer3 interrupt |
 | Continuous work between input/game checks | Aim for 5 ms or less |
 
 Display transfers must fit the input and game timing. Split long updates into smaller work units if needed.

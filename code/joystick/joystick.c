@@ -110,6 +110,15 @@ static bool raw_valid(const JoystickRawInput raw[JOYSTICK_PLAYER_COUNT])
     return true;
 }
 
+// A raw high alone is not a release. This also rejects a pending low edge
+// while stableLevel is still high. Generated with OpenAI Codex assistance.
+static bool button_released(const JoystickButtonState *button,
+                             uint16_t nowMs, uint16_t debounceMs)
+{
+    return button->stableLevel != 0u && button->candidateLevel != 0u &&
+           (uint16_t)(nowMs - button->changedAtMs) >= debounceMs;
+}
+
 static void update_motion(JoystickState *state, uint16_t player)
 {
     JoystickPlayerInput *input = &state->players[player].input;
@@ -176,6 +185,7 @@ bool joystick_init(JoystickState *state, const JoystickConfig *config,
         p->input.rawY = savedRaw[player].y;
         p->input.fireRaw = (savedRaw[player].fireLevel != 0u);
         p->input.fireDown = (p->button.stableLevel == 0u);
+        p->fireArmed = !p->input.fireDown;
         p->calibrating = (state->config.centerSamples != 0u);
         p->input.ready = !p->calibrating;
         update_motion(state, player);
@@ -204,6 +214,10 @@ bool joystick_update(JoystickState *state,
         p->input.rawY = raw[player].y;
         p->input.fireRaw = (raw[player].fireLevel != 0u);
         p->input.fireDown = (p->button.stableLevel == 0u);
+        if (!p->fireArmed && button_released(&p->button, nowMs,
+                                             state->config.debounceMs)) {
+            p->fireArmed = true;
+        }
         if (p->calibrating) {
             JoystickPlayerConfig measured = *config;
             pressed = false;
@@ -223,7 +237,7 @@ bool joystick_update(JoystickState *state,
             }
         }
         update_motion(state, player);
-        if (pressed && p->input.ready) {
+        if (pressed && p->input.ready && p->fireArmed) {
             ++p->input.totalFirePresses;
             if (p->input.pendingFire == 65535u) {
                 p->input.fireOverflow = true;
@@ -264,8 +278,10 @@ bool joystick_reset_fire(JoystickState *state, uint16_t player)
     }
     p = &state->players[player];
     p->input.pendingFire = 0u;
-    joystick_button_init(&p->button, p->input.fireRaw, state->lastUpdateMs);
-    p->input.fireDown = (p->button.stableLevel == 0u);
+    // A previously confirmed release remains valid; a held or pending low
+    // edge must qualify a release in joystick_update() before rearming.
+    p->fireArmed = p->fireArmed && p->button.stableLevel != 0u &&
+                   p->button.candidateLevel != 0u;
     return true;
 }
 

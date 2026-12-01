@@ -113,7 +113,7 @@ RB4、RA4 与副振荡器复用，须关闭 SOSC；初始化发现 `SOSCEN=1` �
 
 满 65535 次时待处理计数饱和，额外按下不能继续保存，并置 `fireOverflow`。累计诊断计数为 32 位自然回绕。重新初始化会清空计数和溢出标志；设置校准或重新校准不会清空已有事件。
 
-游戏决定何时接受开火，例如子弹池有空间且冷却结束时才调用 `joystick_take_fire()`。先取出再发现不能发射，会导致这次事件已被消费。换局前先取得当前采样，再对两人分别调用 `joystick_reset_fire()`：队列清空，消抖状态基于当前电平重新建立，已按住或尚未确认的按下都需要稳定松开再按。该操作保留校准和累计诊断数据，不产生子弹。示例 `input_begin_match()` 完成上述步骤；游戏决定何时调用，不在每帧清空事件。
+游戏决定何时接受开火，例如子弹池有空间且冷却结束时才调用 `joystick_take_fire()`。先取出再发现不能发射，会导致这次事件已被消费。换局前先取得当前采样，再对两人分别调用 `joystick_reset_fire()`：清空队列，保留已有消抖状态；已按住或尚未确认的按下只有在确认稳定松开至少 debounceMs 后才能重新触发。复位时单个高电平样本不会被当作松开。已经确认松开的键可以接受下一次有效按下。该操作保留校准和累计诊断数据，不产生子弹。示例 `input_begin_match()` 完成上述步骤；游戏决定何时调用，不在每帧清空事件。
 
 ## 7. 团队实际接入示例
 
@@ -306,7 +306,7 @@ uint16_t joystick_button_update(JoystickButtonState *state,
 bool joystick_reset_fire(JoystickState *state, uint16_t player);
 ```
 
-用于 GAME-08 换局边界。调用前提交当前采样；函数丢弃该玩家 pendingFire，按最后一次原始按键电平重新初始化消抖，fireDown 随该电平建立。已按住或尚在消抖中的旧按下不会在新局补发，需要稳定松开后再按。保留轴校准、ready、移动值、totalFirePresses 和 fireOverflow，另一玩家不变；无效状态或玩家返回 false，不改状态。两位玩家各调用一次，或采用 input_begin_match()。日常读取仍使用 take_fire，正常游戏轮询不自动清空事件。
+用于 GAME-08 换局边界。调用前提交当前采样；函数清空该玩家 pendingFire，不用瞬时原始电平覆盖消抖状态或 fireDown。只有确认稳定松开后才允许下一次开火：已按住或尚在消抖中的按下会被抑制，短暂高电平抖动不会解除抑制；已经消抖确认松开的键仍可接受新按下。保留轴校准、ready、移动值、totalFirePresses 和 fireOverflow，另一玩家不变；无效状态或玩家返回 false，不改状态。两位玩家各调用一次，或采用 input_begin_match()。日常读取仍使用 take_fire，正常游戏轮询不自动清空事件。
 
 ## 9. 硬件适配和 ADC 接口
 
@@ -484,5 +484,13 @@ cc -std=c99 -Wall -Wextra -Werror \
 ## 15. 对齐的团队约定
 
 - [chen9430_SN 架构约定](https://github.com/humgzan/SpaceDuel24/blob/chen9430_SN/docs/architecture.md)：ADC 只做采样，摇杆模块处理映射和按键，board 共享时钟/引脚/时基，游戏负责换局。
-- [chen9430_SN 资源规划](https://github.com/humgzan/SpaceDuel24/blob/chen9430_SN/docs/resources.md)：六个输入脚不变，Timer1 为共享 1 ms 时间，Timer2 留给音频；输入按 5 ms 服务，实际 FCY 由团队确认。
+- [当前资源规划](resources.md)：六个输入脚不变，Timer1 为共享 1 ms 时间；Timer2 是 OC1 的固定 PWM 载波，Timer3 是 12.5 kHz 音频采样中断，均保留给音频。输入按 5 ms 服务，实际 FCY 由团队确认。
 - [chen9430_SN 测试规范](https://github.com/humgzan/SpaceDuel24/blob/chen9430_SN/docs/testing.md)：JOY-01~07、BOARD-02/03、GAME-08 输入边界和 PERF-01 分开记录软件与实物结果。主机通过不等于实物通过。
+
+### 换局抖动回归
+
+```bash
+python3 -m unittest discover -s tests/joystick -p test_fire_reset.py -v
+```
+
+该运行器只在临时目录生成主机程序入口，不向固件加入 main。回归验证长按时复位碰到单个高电平后返回低电平不会开火；稳定松开再按只产生一次事件，同时覆盖待确认按下、重复复位、玩家独立性和 16 位时间回绕。软件通过不代表实物通过，结果见 docs/testing.md 的最新记录。

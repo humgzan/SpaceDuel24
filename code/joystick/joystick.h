@@ -113,6 +113,7 @@ typedef struct {
     uint32_t sumY;
     uint16_t samples;
     bool calibrating;
+    bool fireArmed;  // Internal: allow shots only after a confirmed release.
 } JoystickPlayerState;
 
 typedef struct {
@@ -159,10 +160,11 @@ bool joystick_get_player(const JoystickState *state, uint16_t player,
 bool joystick_take_fire(JoystickState *state, uint16_t player);
 
 // Match-boundary reset; generated with OpenAI Codex assistance.
-// After a fresh sample, discard one player's queued shots and rebaseline its
-// button from that sample. A held/pending press must be released and pressed
-// again before producing an event. Keeps calibration, motion, total count and
-// overflow diagnostics. Does not affect the other player. Invalid state/player
+// After a fresh sample, discard one player's queued shots without replacing
+// its debounced button state with an instantaneous raw level. A held/pending
+// press must complete a debounced release before a new press can fire; a key
+// already confirmed released remains armed. Keeps calibration, motion, total
+// count and overflow diagnostics. Does not affect the other player. Invalid state/player
 // returns false without changes. The game explicitly decides when to call it.
 bool joystick_reset_fire(JoystickState *state, uint16_t player);
 

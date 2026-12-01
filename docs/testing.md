@@ -173,3 +173,32 @@ preserved. New regression mains are host-only and are not firmware sources.
 | 2026-12-01 | BOARD-02/03, GAME-08 input boundary | e9685af + local edits | Pass, mocked hardware only | [Record](test-results/input-alignment-2026-12-01.md) |
 | 2026-12-01 | BOARD-01/02/03, JOY-01 through JOY-07 physical | e9685af + local edits | Not run | [Hardware checklist](test-results/input-alignment-2026-12-01.md#physical-acceptance-remaining) |
 | 2026-12-01 | GAME-08, INT-01, AUDIO-02, PERF-01 physical | e9685af + local edits | Not run | [Hardware checklist](test-results/input-alignment-2026-12-01.md#physical-acceptance-remaining) |
+
+## Fire-reset review regression - 2026-12-01
+
+Review [4762185405](https://github.com/humgzan/SpaceDuel24/pull/3#discussion_r4762185405)
+identified a real GAME-08/JOY-06 edge case: a single high sample at reset could
+replace a debounced held state and produce a stale shot after returning low.
+The fix preserves debounce state, clears pending events and rearms only after
+a confirmed release. Already-confirmed released keys remain armed.
+
+| Date | Test ID | Revision tested | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-01 | JOY-06 / GAME-08 bounce regression, original | 880f5b5 | Fail, host reproduction | [Record](test-results/fire-reset-review-2026-12-01.md) |
+| 2026-12-01 | JOY-06/07 / GAME-08 bounce regression, fixed | 880f5b5 + main ae67c4d + review fix | Pass, host only | [Record](test-results/fire-reset-review-2026-12-01.md) |
+| 2026-12-01 | BUILD-02, XC16 production/SNAP debug and demo | Same fixed revision | Pass, build only | [Results](test-results/fire-reset-review-2026-12-01.txt) |
+| 2026-12-01 | Existing joystick/board wrappers and audio | Same fixed revision | Pass, host only | [Results](test-results/fire-reset-review-2026-12-01.txt) |
+| 2026-12-01 | JOY-06/07 / GAME-08 physical reset bounce | Same fixed revision | Not run | Requires physical board and full game |
+| 2026-12-01 | BOARD-01/03, AUDIO-02, INT-01, PERF-01 | Same fixed revision | Not run | Requires actual clock, display, audio and measured timing |
+
+Run the committed regression from the repository root:
+
+```bash
+python3 -m unittest discover -s tests/joystick -p test_fire_reset.py -v
+```
+
+The C regression has no main. The Python runner creates a temporary host entry
+and executable; none are added to the firmware. Timer1 remains the shared 1 ms
+clock, joystick polling remains 5 ms, and main's Timer2/Timer3 audio allocation
+is preserved. The team application main and both standalone demo files are
+unchanged. Physical checks remain Not run, not inferred from software passes.

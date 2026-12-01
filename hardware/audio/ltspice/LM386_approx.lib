@@ -1,0 +1,12 @@
+* Simplified behavioral approximation, not a vendor model.
+* Pin order: 3 2 5 6 4. Pins 1,7,8 left open physically.
+.subckt LM386_APPROX IP IM OUT VS G
+RINP IP G 50k
+RINM IM G 50k
+BGAIN RAW G V=limit(V(VS,G)/2+20*V(IP,IM),0.3,V(VS,G)-0.3)
+RF RAW FILT 1k
+CF FILT G 1n
+EBUF BUF G FILT G 1
+ROUT BUF OUT 0.5
+IQ VS G 4m
+.ends LM386_APPROX
