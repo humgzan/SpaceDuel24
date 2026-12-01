@@ -1,8 +1,8 @@
 # SpaceDuel24 双人摇杆与开火模块使用说明
 
-版本日期：2026-11-29（团队交接版）。适用芯片：PIC24FJ64GA002，28 脚 SPDIP。本文对应当前代码实现，供输入、游戏、显示和板级配置组员共同使用。
+版本日期：2026-12-01（团队约定对齐版）。适用芯片：PIC24FJ64GA002，28 脚 SPDIP。本文对应此分支实现，供输入、游戏、显示和板级配置组员共同使用。
 
-本次待提交范围只有七个驱动/头文件、本文和一个无 main 的接入示例。不包含硬件测试 main、主机测试入口、芯片配置、MPLAB 本地设置、构建产物或日志。团队现有 main、游戏、屏幕和音频代码保持原样。
+本次调整保持团队现有 main、游戏、屏幕、音频、芯片配置及 MPLAB 本地设置原样。交接代码为输入驱动、接口说明、无 main 接入示例及测试结果记录。硬件测试 main、主机测试入口、模拟头文件和本地配置均不随本次提交上传。
 
 模块负责人：Puzehan。硬件需求和玩家 1 的实测数据由 Puzehan 提供；当前驱动实现、测试代码与本文使用 OpenAI Codex 辅助生成。代码已保留来源注释。本文是输入模块交接说明，整组最终提交仍须包括课程要求的其他材料。
 
@@ -15,19 +15,19 @@
 | 函数 | 何时调用 | 得到什么 |
 | --- | --- | --- |
 | `board_inputs_init()` | 板级时钟配置后，启动时一次 | 初始化双人输入与 ADC1 |
-| `board_inputs_poll()` | 主循环中每 1~5 ms | 更新双人输入并保存新开火事件 |
+| `board_inputs_poll()` | 使用共享时间，每 5 ms | 更新双人输入并保存新开火事件 |
 | `joystick_get_player()` | 游戏需要输入时 | 指定玩家的原始读数、速度、按键和状态快照 |
 | `joystick_take_fire()` | 游戏接受一次开火时 | 取走该玩家一个待处理事件 |
 
 玩家编号使用 `JOYSTICK_PLAYER_1`（值为 0）和 `JOYSTICK_PLAYER_2`（值为 1）。一个 `JoystickState` 同时管理两人，通常定义为静态变量。所有采样、读取和消费放在同一前台主循环；中断仅更新时间。
 
-开火必须通过 `joystick_take_fire()` 处理。`fireDown` 只是消抖后的按住状态；若游戏在每帧看到 `fireDown` 都生成子弹，就会自行造成长按连发。
+开火必须通过 `joystick_take_fire()` 处理。`fireDown` 只是消抖后的按住状态；若游戏在每帧看到 `fireDown` 都生成子弹，就会自行造成长按连发。换局时通过 `joystick_reset_fire()` 丢弃旧请求并抑制已按住的键，第 7 节提供双人包装。
 
 ## 2. 文件和模块边界
 
 | 文件 | 作用 | 团队接入时 |
 | --- | --- | --- |
-| `code/joystick/joystick.h` | 公开类型和 10 个摇杆接口 | 游戏可包含此头文件 |
+| `code/joystick/joystick.h` | 公开类型和 11 个摇杆接口 | 游戏可包含此头文件 |
 | `code/joystick/joystick.c` | 校准、映射、消抖、事件计数 | 保留并参与编译 |
 | `code/drivers/adc.c/.h` | ADC1 初始化和逐通道转换 | 保留，统一 ADC1 所有权 |
 | `code/board/pinmap.h` | 六个输入信号、通道和物理脚号 | 与全组引脚分配一致 |
@@ -55,7 +55,7 @@
 
 每个开火键将对应 GPIO 接到 GND，并各用一颗外部上拉电阻接到 3.3 V，可沿用现有 2 kΩ。松手读 1，按下读 0。四脚按钮接线时先确认触点：同一导通组的两个脚等效，使用按下才导通的两个触点组；不能仅凭“左边/右边”判断内部连接。
 
-模块占用 ADC1 和上述六个 GPIO。输入适配器将六脚设为输入，只清除 `AD1PCFG` 的 0、1、4、5 位，掩码为 `0x0033`，保留其余模拟/数字配置。ADC1 中断关闭，采用前台轮询转换。驱动不配置 SPI、PPS、音频或团队时钟。
+模块占用 ADC1 和上述六个 GPIO。输入适配器将六脚设为输入，只清除 `AD1PCFG` 的 0、1、4、5 位，掩码为 `0x0033`，保留其余模拟/数字配置。轮询会核对六脚输入方向、四个模拟位和 SOSC 状态；配置被覆盖时返回 false，保留最后成功的软件状态，不自动改回共享寄存器。ADC1 中断关闭，采用前台轮询转换。驱动不配置 SPI、PPS、音频或团队时钟。
 
 RB4、RA4 与副振荡器复用，须关闭 SOSC；初始化发现 `SOSCEN=1` 会失败。I2C2 或 PPS 输出不得再次占用这些输入脚。调试用 PGx1 保留物理脚 4、5。
 
@@ -75,7 +75,7 @@ RB4、RA4 与副振荡器复用，须关闭 SOSC；初始化发现 `SOSCEN=1` �
 | P2 X | 0 | 512 | 1023 | 标称初始值 |
 | P2 Y | 0 | 512 | 1023 | 标称初始值 |
 
-默认自动校准会覆盖上述 center，端点保持配置值。两只摇杆开机时都应松手居中；1 ms 采样一次时，64 次约需 64 ms，5 ms 一次约需 320 ms。初始化时的第一组读数用于建立状态，不计入这 64 次平均。
+默认自动校准会覆盖上述 center，端点保持配置值。团队接入统一目标为每 5 ms 采样一次，64 次约需 320 ms，开机时两只摇杆都应松手居中。保留的本地测试 main 仍每 1 ms 采样，约需 64 ms；本次不改该测试入口。初始化时的第一组读数不计入这 64 次平均。
 
 每个玩家独立完成校准，完成后 `ready=true`。校准中移动输出为 0，新开火事件被抑制。若平均中心太靠近端点，则 `calibrationFailed=true`、`ready=false`，松手后可重新校准。该检测不能识别所有“推着杆开机”的情况，仍须按操作要求松手。
 
@@ -113,65 +113,95 @@ RB4、RA4 与副振荡器复用，须关闭 SOSC；初始化发现 `SOSCEN=1` �
 
 满 65535 次时待处理计数饱和，额外按下不能继续保存，并置 `fireOverflow`。累计诊断计数为 32 位自然回绕。重新初始化会清空计数和溢出标志；设置校准或重新校准不会清空已有事件。
 
-游戏决定何时接受开火，例如子弹池有空间且冷却结束时才调用 `joystick_take_fire()`。先取出再发现不能发射，会导致这次事件已被消费。暂停或换局若不应保留旧开火，应由游戏明确决定清空；可在该时机循环消费至 false，避免恢复时积攒的请求连续触发。
+游戏决定何时接受开火，例如子弹池有空间且冷却结束时才调用 `joystick_take_fire()`。先取出再发现不能发射，会导致这次事件已被消费。换局前先取得当前采样，再对两人分别调用 `joystick_reset_fire()`：队列清空，消抖状态基于当前电平重新建立，已按住或尚未确认的按下都需要稳定松开再按。该操作保留校准和累计诊断数据，不产生子弹。示例 `input_begin_match()` 完成上述步骤；游戏决定何时调用，不在每帧清空事件。
 
 ## 7. 团队实际接入示例
 
-以下是一个可放进游戏接入层的适配示例，同步保存在 `docs/examples/dual_player_input.c`。它没有另写 `main()` 或定时器。`team_now_ms()` 需由组员提供，返回团队共享时基低 16 位；`input_fault` 由上层处理。将示例文件移入游戏源代码前，应根据新位置调整头文件包含路径。
+以下示例同步保存在 `docs/examples/dual_player_input.c`，不定义 main 或定时器。组员实现 `team_now_ms()`，从全组共享的 1 ms 时基返回低 16 位；若源计数为 32 位，读取应由团队时基接口保证原子性。现有团队接口若名称不同，在接入层适配，不另建第二套时基。示例按 `BOARD_INPUT_POLL_MS=5` 控制采样；将文件移入游戏源代码前调整包含路径。
 
 ```c
 #include "../../code/board/board.h"
-#include <stddef.h>
 
-extern uint16_t team_now_ms(void);  // TEAM: 共享毫秒时基。
+extern uint16_t team_now_ms(void);
 
 static JoystickState inputs;
 static bool input_started;
 static bool input_fault;
+static uint16_t last_input_ms;
 
 bool input_start(uint32_t actualFcyHz)
 {
     JoystickConfig config;
+    uint16_t now_ms = team_now_ms();
     joystick_default_config(&config);
-    input_started = board_inputs_init(
-        &inputs, &config, actualFcyHz, team_now_ms());
+    input_started = board_inputs_init(&inputs, &config, actualFcyHz, now_ms);
     input_fault = !input_started;
+    last_input_ms = now_ms;
     return input_started;
 }
 
-// TEAM: 主循环中每 1~5 ms 调用；失败时不使用旧移动数据。
+// Call frequently from the foreground; sample on the shared 5 ms schedule.
+// Rendering must not block service beyond the team's timing budget.
 bool input_service(void)
 {
+    uint16_t now_ms;
     if (!input_started) {
         return false;
     }
-    input_fault = !board_inputs_poll(&inputs, team_now_ms());
+    now_ms = team_now_ms();
+    if ((uint16_t)(now_ms - last_input_ms) < BOARD_INPUT_POLL_MS) {
+        return !input_fault;
+    }
+    input_fault = !board_inputs_poll(&inputs, now_ms);
+    if (!input_fault) {
+        last_input_ms = now_ms;
+    }
     return !input_fault;
 }
 
-// 游戏每次更新分别获取 P1/P2。此函数不会消费开火。
+// Read without consuming events. Reject stale input if service was blocked.
 bool input_read(uint16_t player, JoystickPlayerInput *out)
 {
     return input_started && !input_fault &&
+           (uint16_t)(team_now_ms() - last_input_ms) <= BOARD_INPUT_POLL_MS &&
            joystick_get_player(&inputs, player, out) && out->ready;
 }
 
-// 游戏能接受一发时调用一次。
+// Call only when the game can accept one shot (slot and cooldown available).
 bool input_accept_fire(uint16_t player)
 {
     JoystickPlayerInput snapshot;
     return input_read(player, &snapshot) &&
            joystick_take_fire(&inputs, player);
 }
+
+// GAME-08: call immediately before starting/restarting a match. Get a fresh
+// sample first, then discard old requests and suppress already-held presses.
+// Return false if sampling fails; the game should wait or handle the fault.
+bool input_begin_match(void)
+{
+    uint16_t now_ms;
+    if (!input_started) {
+        return false;
+    }
+    now_ms = team_now_ms();
+    input_fault = !board_inputs_poll(&inputs, now_ms);
+    if (input_fault) {
+        return false;
+    }
+    last_input_ms = now_ms;
+    return joystick_reset_fire(&inputs, JOYSTICK_PLAYER_1) &&
+           joystick_reset_fire(&inputs, JOYSTICK_PLAYER_2);
+}
 ```
 
 主循环先执行输入服务，游戏到更新周期再调用 `input_read(JOYSTICK_PLAYER_1, &p1)` 和 P2 对应版本。获取成功后将速度交给游戏移动逻辑，在满足发射条件时调用 `input_accept_fire()`；显示层从游戏状态绘图。
 
-上例中的 `input_start`、`input_service`、`input_read`、`input_accept_fire` 仅属于可选示例，不是输入驱动本身的公开 API；示例默认不参与 MPLAB 固件编译。可采用这些包装，也可直接调用第 1 节四个入口。采样失败不自动停止游戏或清除事件，由团队处理故障；`get_player` 本身只读最后成功状态，不检测硬件是否仍正常。
+上例五个包装函数仅属于可选示例，默认不参与 MPLAB 固件编译。板级初始化后调用 `input_start(actualFcyHz)`；每轮前台调用 `input_service()`，内部每 5 ms 采样；读取失败或样本距今超过 5 ms 时 `input_read()` 返回 false，游戏应保持/停止移动并处理故障，不能继续用旧快照更新飞机。`input_begin_match()` 在开始或重开比赛前刷新采样并复位两人开火；返回 true 仅表示该步骤成功，开始游戏还须等待两人的 ready。`input_accept_fire()` 只在游戏能接受一发时调用。驱动本身不自动暂停游戏，`joystick_get_player()` 也不检查样本新鲜度。
 
 ## 8. 全部摇杆公开接口
 
-以下十个函数声明于 `joystick.h`，属于摇杆 API，符合“至少五个公开函数”的数量要求。公共变量和结构体字段不计作函数。除特别说明，布尔返回 true 表示成功，false 表示参数、状态或操作条件不满足。
+以下十一个函数声明于 `joystick.h`，属于摇杆 API，符合“至少五个公开函数”的数量要求。公共变量和结构体字段不计作函数。除特别说明，布尔返回 true 表示成功，false 表示参数、状态或操作条件不满足。
 
 ### 8.1 joystick_default_config
 
@@ -270,6 +300,14 @@ uint16_t joystick_button_update(JoystickButtonState *state,
 
 这是瞬时返回事件的基础函数，本身不排队。双人 `joystick_update()` 已负责将它的有效事件转成保留计数。游戏应使用 `joystick_take_fire()` 消费双人事件。
 
+### 8.11 joystick_reset_fire
+
+```c
+bool joystick_reset_fire(JoystickState *state, uint16_t player);
+```
+
+用于 GAME-08 换局边界。调用前提交当前采样；函数丢弃该玩家 pendingFire，按最后一次原始按键电平重新初始化消抖，fireDown 随该电平建立。已按住或尚在消抖中的旧按下不会在新局补发，需要稳定松开后再按。保留轴校准、ready、移动值、totalFirePresses 和 fireOverflow，另一玩家不变；无效状态或玩家返回 false，不改状态。两位玩家各调用一次，或采用 input_begin_match()。日常读取仍使用 take_fire，正常游戏轮询不自动清空事件。
+
 ## 9. 硬件适配和 ADC 接口
 
 ### board_inputs_init
@@ -289,7 +327,7 @@ bool board_inputs_init(JoystickState *state, const JoystickConfig *config,
 bool board_inputs_poll(JoystickState *state, uint16_t nowMs);
 ```
 
-依次读取 AN0、AN1、AN4、AN5，然后读取两个开火电平，全部成功才提交双人更新；某次转换失败不会提交部分玩家新数据。相同时间戳返回 true 并跳过采样。返回 false 时原输入状态保留，上层须处理旧值。
+先检查四个模拟位、六脚输入方向和 SOSC 状态，再依次读取 AN0、AN1、AN4、AN5 和两个开火电平；全部成功才提交双人更新，失败不会提交部分玩家新数据。相同时间戳在引脚检查通过后返回 true 并跳过采样。返回 false 时原输入状态保留，上层须处理旧值并恢复正确板级配置。该检查不验证 PPS 的全部路由；PPS 仍由团队板级初始化和 BOARD-02 实物检查保证。
 
 ### adc_init / adc_read
 
@@ -306,7 +344,7 @@ bool adc_read(uint16_t channel, uint16_t *out);
 
 ### 最小接入方式
 
-保留团队已有 main 和板级初始化，按第 3 节接线。板级时钟配置完成后调用一次 `board_inputs_init()`，主循环每 1~5 ms 调用 `board_inputs_poll()`。两只摇杆保持松手，分别获取 `JoystickPlayerInput` 快照，待 `ready=true` 后使用速度和开火接口。第 7 节给出了完整调用包装；本次不随库提交独立硬件测试入口。
+保留团队已有 main 和板级初始化，按第 3 节接线。板级时钟配置完成后调用一次 `board_inputs_init()`，由共享时基安排每 5 ms 调用 `board_inputs_poll()`。两只摇杆保持松手，分别获取 `JoystickPlayerInput` 快照，待 ready=true 后使用速度和开火接口。第 7 节给出了完整调用包装，换局时显式复位旧事件。
 
 ### 启动前改配置
 
@@ -362,14 +400,16 @@ uint16_t held = joystick_button_update(&key, 0u, 22u, 20u); // 0
 | --- | --- | --- |
 | main | 不提供或修改入口 | 由游戏主循环持有输入状态并调用接口 |
 | 指令时钟 | 根据传入 FCY 配置 ADC | 板级初始化确定真实 FCY，范围 1~16 MHz |
-| 共享时间 | 接受 uint16_t 毫秒时间戳 | 保留团队时基及 ISR，并保障时间读取正确 |
+| 共享时间 | 接受 uint16_t 毫秒时间戳；目标 5 ms 采样 | 保留团队 1 ms 时基及 ISR，并保障时间读取正确 |
 | Timer 参数 | 不设置任何定时器 | 按最终 FCY 配置 1 ms 时基；例如 16 MHz、1:8 时 PR1=1999 |
 | 配置位 | 不提供或覆盖芯片配置 | 全组保留一套配置，关闭 SOSC，调试接口与接线一致 |
 | ADC1 | 输入模块独占 | 其他 ADC 用途需要共同调度 |
 | 模拟模式 | AN0/AN1/AN4/AN5 为模拟输入 | 屏幕初始化保留这些位，不整体覆盖为全数字 |
-| 显示耗时 | 尚无屏幕刷新 | 分块刷新，保持输入服务间隔 1~5 ms |
+| 显示耗时 | 轮询检查输入模式；示例拒绝超时快照 | 分块刷新，保持输入服务间隔不超过 5 ms |
 
-当前适配器不会在每次轮询时重新修复被别的模块覆盖的模拟模式。若屏幕初始化曾执行 `AD1PCFG=0xFFFF`，要在团队板级代码中解决覆盖；仅有编译成功不能证明引脚模式正确。
+当前适配器检测到模拟模式或输入方向被覆盖时会返回 false，保留软件状态，不自行重写共享配置。若屏幕初始化执行 `AD1PCFG=0xFFFF`，由团队板级代码解决覆盖后再采样，不能忽略错误继续使用旧值。资源文档原有 5~10 ms 是规划，本输入接入取其与既有 1~5 ms 支持范围的交集 5 ms，并写入 BOARD_INPUT_POLL_MS；现场响应仍需 PERF-01 测量。
+
+输入适配层不选择 FRC/PLL，不定义 board_init 或 board_millis，不设置 PPS，也不增加 Timer1 ISR。architecture.md 中的完整板级启动由团队共享实现；组员合并本文件中的 board_inputs_* 即可保留输入功能。最终 FCY 以团队实际时钟为准，传入 4 MHz 和 16 MHz 均受支持，不因屏幕曾假定 16 MHz 就自动切换芯片时钟。
 
 按键消抖不使用固定延时，但依赖持续服务。屏幕长时间阻塞时，短按可能完全发生在两次采样之间而无法检测；保留事件解决的是“已经检测到、游戏尚未读取”的情况。
 
@@ -399,7 +439,7 @@ uint16_t held = joystick_button_update(&key, 0u, 22u, 20u); // 0
 
 ## 13. 软件验证与当前边界
 
-本次交接不提交测试 main 或主机回归入口。驱动的软件回归已在本地独立运行；下表为既有验证记录，不表示完整游戏已完成联调。
+测试 main 和模拟头文件按约定仅保留在负责人本地，未包含在本分支；随分支共享测试结果记录。以下示例编译命令可从仓库根目录运行，不把示例自动加入 MPLAB。详细记录、编译器信息和待测硬件项目见 `test-results/input-alignment-2026-12-01.md`；主机回归的原始执行命令保存在结果文本中，但该测试入口不随本次交付。
 
 从仓库根目录可编译检查无 main 接入示例（只生成目标文件，不链接、不运行）：
 
@@ -407,6 +447,7 @@ uint16_t held = joystick_button_update(&key, 0u, 22u, 20u); // 0
 cc -std=c99 -Wall -Wextra -Werror \
   -c docs/examples/dual_player_input.c \
   -o /tmp/spaceduel24-input-example.o
+
 ```
 
 | 验证 | 当前记录 |
@@ -417,6 +458,7 @@ cc -std=c99 -Wall -Wextra -Werror \
 | ADC 顺序、GPIO 配置、模拟位保留和采样失败状态保留 | 模拟寄存器/ADC 测试通过 |
 | P1 原始轴读数和按键高低电平 | 已有用户提供的实物结果 |
 | P2 实物端点、双人完整消抖和屏幕/游戏集成 | 仍需实物联调 |
+| BOARD-03 模拟位覆盖、5 ms 调度、GAME-08 输入边界复位 | 2026-12-01 主机模拟测试通过；对应整机测试仍待运行 |
 
 此前本地独立测试调试构建记录为程序 4851 字节、静态数据 266 字节（含调试保留）。该记录包含未提交的测试入口，不代表输入库自身或最终游戏的内存占用，也不是运行时栈峰值。驱动不动态分配内存。`JoystickState` 的尺寸应以目标编译器结果为准，主机和 PIC24 不一定相同。
 
@@ -438,3 +480,9 @@ cc -std=c99 -Wall -Wextra -Werror \
 | 屏幕刷新时漏短按 | 前台长时间阻塞，分块显示并缩短输入服务间隔 |
 
 接口声明以当前 `joystick.h`、`board.h`、`adc.h` 为准。修改共享引脚、时钟、死区或事件规则时同步更新本文与验收记录。
+
+## 15. 对齐的团队约定
+
+- [chen9430_SN 架构约定](https://github.com/humgzan/SpaceDuel24/blob/chen9430_SN/docs/architecture.md)：ADC 只做采样，摇杆模块处理映射和按键，board 共享时钟/引脚/时基，游戏负责换局。
+- [chen9430_SN 资源规划](https://github.com/humgzan/SpaceDuel24/blob/chen9430_SN/docs/resources.md)：六个输入脚不变，Timer1 为共享 1 ms 时间，Timer2 留给音频；输入按 5 ms 服务，实际 FCY 由团队确认。
+- [chen9430_SN 测试规范](https://github.com/humgzan/SpaceDuel24/blob/chen9430_SN/docs/testing.md)：JOY-01~07、BOARD-02/03、GAME-08 输入边界和 PERF-01 分开记录软件与实物结果。主机通过不等于实物通过。

@@ -256,6 +256,19 @@ bool joystick_take_fire(JoystickState *state, uint16_t player)
     return true;
 }
 
+bool joystick_reset_fire(JoystickState *state, uint16_t player)
+{
+    JoystickPlayerState *p;
+    if (state == NULL || !state->initialized || player >= JOYSTICK_PLAYER_COUNT) {
+        return false;
+    }
+    p = &state->players[player];
+    p->input.pendingFire = 0u;
+    joystick_button_init(&p->button, p->input.fireRaw, state->lastUpdateMs);
+    p->input.fireDown = (p->button.stableLevel == 0u);
+    return true;
+}
+
 bool joystick_set_calibration(JoystickState *state, uint16_t player,
                               const JoystickPlayerConfig *calibration)
 {

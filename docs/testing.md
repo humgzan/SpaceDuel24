@@ -1,5 +1,8 @@
 # Testing
 
+> Current input validation: [2026-12-01 record](test-results/input-alignment-2026-12-01.md).
+> Software/mock results and physical checks are recorded separately. Test mains stay local.
+
 Use this document to define repeatable tests and record their results.
 
 Run module tests first, then test the modules together. Use the same test ID when repeating a test after a fix.
@@ -155,3 +158,18 @@ Add a row after each recorded test run.
 Keep evidence under `docs/test-results/` when needed. Use filenames that include the test ID and date.
 
 A hardware test marked `Not run` or `Blocked` remains pending. Include that status in the PR so the team can decide what is ready to merge.
+
+## Input alignment results - 2026-12-01
+
+Revision: e9685af plus uncommitted local input alignment edits. Records and
+evidence follow the template above; host/mock passes do not establish physical
+passes. Existing main, timer ISR, chip config and local project settings were
+preserved. New regression mains are host-only and are not firmware sources.
+
+| Date | Test ID | Commit | Status | Evidence or record |
+| --- | --- | --- | --- | --- |
+| 2026-12-01 | BUILD-02, local test image and example | e9685af + local edits | Pass, build only | [Record](test-results/input-alignment-2026-12-01.md) |
+| 2026-12-01 | JOY-01 through JOY-07 | e9685af + local edits | Pass, injected samples only | [Results](test-results/software-validation-2026-12-01.txt) |
+| 2026-12-01 | BOARD-02/03, GAME-08 input boundary | e9685af + local edits | Pass, mocked hardware only | [Record](test-results/input-alignment-2026-12-01.md) |
+| 2026-12-01 | BOARD-01/02/03, JOY-01 through JOY-07 physical | e9685af + local edits | Not run | [Hardware checklist](test-results/input-alignment-2026-12-01.md#physical-acceptance-remaining) |
+| 2026-12-01 | GAME-08, INT-01, AUDIO-02, PERF-01 physical | e9685af + local edits | Not run | [Hardware checklist](test-results/input-alignment-2026-12-01.md#physical-acceptance-remaining) |

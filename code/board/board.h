@@ -3,6 +3,9 @@
 
 #include "../joystick/joystick.h"
 
+// Shared-time polling target agreed with resources.md; not a timer allocation.
+#define BOARD_INPUT_POLL_MS 5u
+
 /* Puzehan's board input adapter. Generated with OpenAI Codex assistance.
  * These calls own the six input pins and ADC1. Clock selection, PPS, screen,
  * audio and the shared millisecond timer belong to the team board startup.
@@ -16,9 +19,12 @@
 bool board_inputs_init(JoystickState *state, const JoystickConfig *config,
                        uint32_t instructionHz, uint16_t nowMs);
 
-// Poll both axes and fire keys, then update input processing, normally once
-// per ms. Calls at the same timestamp skip duplicate conversions. Returns
-// false if sampling fails; no partial player samples are submitted.
+// Poll both axes and fire keys, then update processing. The team normally
+// calls this every BOARD_INPUT_POLL_MS using its shared millisecond clock.
+// This function creates no timer/ISR and does not impose a scheduling delay.
+// Identical timestamps skip duplicate conversions after checking pin modes.
+// Returns false for invalid GPIO/analog modes, SOSC ownership or ADC failure;
+// software state is unchanged. Restore shared board settings before retrying.
 bool board_inputs_poll(JoystickState *state, uint16_t nowMs);
 
 #endif

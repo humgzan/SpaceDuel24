@@ -8,6 +8,15 @@
 #include "../drivers/adc.h"
 #include <stddef.h>
 
+// BOARD-02/03 guard, generated with OpenAI Codex assistance. Report shared
+// initialization conflicts rather than silently overwriting another module.
+static bool input_pins_ready(void)
+{
+    return !OSCCONbits.SOSCEN && (AD1PCFG & INPUT_ANALOG_MASK) == 0u &&
+           INPUT_P1_X_TRIS && INPUT_P1_Y_TRIS && INPUT_P2_X_TRIS &&
+           INPUT_P2_Y_TRIS && INPUT_P1_FIRE_TRIS && INPUT_P2_FIRE_TRIS;
+}
+
 static bool read_inputs(JoystickRawInput raw[JOYSTICK_PLAYER_COUNT])
 {
     if (!adc_read(INPUT_P1_X_CHANNEL, &raw[0].x) ||
@@ -45,7 +54,7 @@ bool board_inputs_init(JoystickState *state, const JoystickConfig *config,
 bool board_inputs_poll(JoystickState *state, uint16_t nowMs)
 {
     JoystickRawInput raw[JOYSTICK_PLAYER_COUNT];
-    if (state == NULL || !state->initialized) {
+    if (state == NULL || !state->initialized || !input_pins_ready()) {
         return false;
     }
     if (nowMs == state->lastUpdateMs) {

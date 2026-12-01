@@ -100,7 +100,7 @@ typedef struct {
     bool fireDown;      // Debounced held state.
     bool ready;         // Center calibration completed successfully.
     bool calibrationFailed;
-    uint16_t pendingFire;  // Queued presses, removed only by take_fire().
+    uint16_t pendingFire;  // Queued presses; take_fire consumes, reset_fire discards.
     uint32_t totalFirePresses;  // Diagnostic count, wraps modulo 2^32.
     bool fireOverflow;   // Sticky until init; pendingFire saturated at 65535.
 } JoystickPlayerInput;
@@ -157,6 +157,14 @@ bool joystick_get_player(const JoystickState *state, uint16_t player,
 // Consume exactly one queued press, returning true. Returns false if empty
 // or invalid. Call when the game accepts a shot; peeking never removes shots.
 bool joystick_take_fire(JoystickState *state, uint16_t player);
+
+// Match-boundary reset; generated with OpenAI Codex assistance.
+// After a fresh sample, discard one player's queued shots and rebaseline its
+// button from that sample. A held/pending press must be released and pressed
+// again before producing an event. Keeps calibration, motion, total count and
+// overflow diagnostics. Does not affect the other player. Invalid state/player
+// returns false without changes. The game explicitly decides when to call it.
+bool joystick_reset_fire(JoystickState *state, uint16_t player);
 
 // Apply measured axis endpoints/centers and optional direction reversal to
 // one player. Completes/cancels centering and preserves queued fire events.
