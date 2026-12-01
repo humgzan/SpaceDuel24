@@ -1,0 +1,21 @@
+Version 4
+SymbolType CELL
+LINE Normal 0 0 12 0
+LINE Normal 12 0 18 -12
+LINE Normal 18 -12 30 12
+LINE Normal 30 12 42 -12
+LINE Normal 42 -12 54 12
+LINE Normal 54 12 66 -12
+LINE Normal 66 -12 78 12
+LINE Normal 78 12 84 0
+LINE Normal 84 0 96 0
+WINDOW 0 48 -48 Center 2
+WINDOW 3 48 48 Center 2
+SYMATTR Prefix R
+SYMATTR Value 1k
+PIN 0 0 NONE 8
+PINATTR PinName 1
+PINATTR SpiceOrder 1
+PIN 96 0 NONE 8
+PINATTR PinName 2
+PINATTR SpiceOrder 2

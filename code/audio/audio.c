@@ -1,0 +1,493 @@
+/* SpaceDuel24 four-voice, allocation-free audio synthesizer.
+ * AI-assisted draft; see docs/audio/integration.md for ownership and validation.
+ * PIC24: Timer2/OC1 emit 62.5 kHz PWM; Timer3 computes one sample every 80 us.
+ * Host: AUDIO_HOST_TEST removes hardware access and exposes the same sample path.
+ * Public playback functions are foreground-only; internal voice state is accessed
+ * under a Timer3 interrupt lock, with compiler barriers on the target. Do not call
+ * this API from arbitrary ISRs or concurrent host threads. The generated demo is
+ * a special single-threaded scheduler, not the production integration pattern.
+ */
+#include "audio.h"
+#include <string.h>
+#ifndef AUDIO_HOST_TEST
+#include <xc.h>
+#endif
+
+/* DDS phase wraps modulo 65536; duration conversion truncates fractional samples.
+ * The public 5000 ms limit fits the 16-bit sample counter (62500 samples). */
+#define RATE 12500UL
+#define STEP(hz) ((uint16_t)(((uint32_t)(hz) * 65536UL + RATE / 2) / RATE))
+#define MS(ms) ((uint16_t)((uint32_t)(ms) * RATE / 1000UL))
+#define COUNT(a) ((uint8_t)(sizeof(a) / sizeof((a)[0])))
+#define SEG(hz, ms, sw, w, g, d) {STEP(hz), MS(ms), sw, w, g, d}
+
+enum { SQUARE, TRIANGLE, NOISE, SINE };
+enum { MELODY, EFFECT_A, EFFECT_B, BASS, VOICES };
+
+static const int8_t sine[32] = {
+       0,  25,  49,  71,  90, 106, 117, 125,
+     127, 125, 117, 106,  90,  71,  49,  25,
+       0, -25, -49, -71, -90,-106,-117,-125,
+    -127,-125,-117,-106, -90, -71, -49, -25
+};
+
+/* Immutable segment: DDS increment, duration in samples, signed sweep per
+ * 16 samples, waveform, initial 0..255 envelope and decrement per 16 samples. */
+typedef struct {
+    uint16_t step, count;
+    int16_t sweep;
+    uint8_t wave, gain, decay;
+} Segment;
+
+/* Mutable oscillator state. Cached segment fields avoid table reads per sample.
+ * seq points to static assets or per-effect-slot tone storage, never stack data. */
+typedef struct {
+    const Segment *seq;
+    uint16_t phase, step, left, elapsed, noise;
+    int16_t sweep;
+    uint8_t envelope, wave, decay;
+    uint8_t index, size, priority, loop, active;
+} Voice;
+
+
+/* Original melodies/effects; sweep is phase-increment change per 16 samples (1.28 ms). */
+static const Segment battle[] = {
+    SEG(660,140,0,TRIANGLE,85,0),
+    SEG(440,140,0,TRIANGLE,85,0),
+    SEG(523,140,0,TRIANGLE,85,0),
+    SEG(440,140,0,TRIANGLE,85,0),
+    SEG(588,140,0,TRIANGLE,85,0),
+    SEG(392,140,0,TRIANGLE,85,0),
+    SEG(494,140,0,TRIANGLE,85,0),
+    SEG(392,140,0,TRIANGLE,85,0),
+    SEG(523,140,0,TRIANGLE,85,0),
+    SEG(660,140,0,TRIANGLE,85,0),
+    SEG(440,140,0,TRIANGLE,85,0),
+    SEG(0,140,0,TRIANGLE,0,0)
+};
+
+static const Segment bass[] = {
+    SEG(330,560,0,SINE,70,0),
+    SEG(294,560,0,SINE,70,0),
+    SEG(392,560,0,SINE,70,0)
+};
+
+static const Segment shot1[] = {
+    SEG(2200,105,-85,SQUARE,240,1)
+};
+
+static const Segment shot2[] = {
+    SEG(1500,125,-45,TRIANGLE,250,1)
+};
+
+static const Segment hit[] = {
+    SEG(980,65,-55,SQUARE,220,2),
+    SEG(1200,85,-35,NOISE,180,2)
+};
+
+static const Segment explosion[] = {
+    SEG(2200,110,-40,NOISE,255,1),
+    SEG(1200,220,-12,NOISE,170,1),
+    SEG(650,100,0,NOISE,55,1)
+};
+
+static const Segment countdown[] = {
+    SEG(880,100,0,TRIANGLE,200,1)
+};
+
+static const Segment timeout[] = {
+    SEG(523,150,0,TRIANGLE,220,0),
+    SEG(392,150,0,TRIANGLE,220,0),
+    SEG(440,350,0,TRIANGLE,220,1)
+};
+
+static const Segment victory[] = {
+    SEG(523,120,0,TRIANGLE,220,0),
+    SEG(659,120,0,TRIANGLE,220,0),
+    SEG(784,120,0,TRIANGLE,220,0),
+    SEG(1047,350,0,TRIANGLE,220,1)
+};
+
+static const Segment start[] = {
+    SEG(440,100,0,SQUARE,180,1),
+    SEG(660,100,0,SQUARE,180,1),
+    SEG(880,180,0,SQUARE,180,1)
+};
+
+static const struct {
+    const Segment *seq;
+    uint8_t size, priority;
+} effects[] = {
+
+    {shot1,COUNT(shot1),1},
+    {shot2,COUNT(shot2),1},
+    {hit,COUNT(hit),2},
+    {explosion,COUNT(explosion),3},
+    {countdown,COUNT(countdown),2},
+    {timeout,COUNT(timeout),4},
+    {victory,COUNT(victory),4},
+    {start,COUNT(start),3}
+};
+
+
+static Voice voice[VOICES];
+static Segment tones[2];
+static uint8_t master = AUDIO_DEFAULT_MASTER_VOLUME, music = AUDIO_DEFAULT_MUSIC_VOLUME, sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
+static uint8_t music_gain, effect_gain;
+static bool muted, initialized;
+
+
+/* Foreground state changes exclude the sampling interrupt. */
+static uint16_t lock(void)
+{
+#ifdef AUDIO_HOST_TEST
+    return 0;
+#else
+    uint16_t old = IEC0bits.T3IE;
+    IEC0bits.T3IE = 0;
+    __asm__ volatile ("" ::: "memory");
+    return old;
+#endif
+}
+
+/* Restore the previous Timer3 enable state, rather than unconditionally enabling it. */
+static void unlock(uint16_t old)
+{
+#ifndef AUDIO_HOST_TEST
+    __asm__ volatile ("" ::: "memory");
+    IEC0bits.T3IE = old;
+#else
+    (void)old;
+#endif
+}
+
+
+/* Combine master and group volume into Q7 gains outside the mixer. */
+static void update_gains(void)
+{
+    music_gain = (uint8_t)(((uint32_t)master * music * 128UL + 5000UL) / 10000UL);
+    effect_gain = (uint8_t)(((uint32_t)master * sfx * 128UL + 5000UL) / 10000UL);
+}
+
+/* Start the current segment at phase zero and cache envelope/sweep parameters. */
+static void load(Voice *v)
+{
+    const Segment *s = &v->seq[v->index];
+
+    v->phase = 0;
+    v->step = s->step;
+    v->left = s->count;
+    v->elapsed = 0;
+    v->envelope = s->gain;
+    v->wave = s->wave;
+    v->sweep = s->sweep;
+    v->decay = s->decay;
+}
+
+/* Assign a sequence to a voice; distinct nonzero LFSR seeds decorrelate effects. */
+static void begin(Voice *v, const Segment *seq, uint8_t size,
+                  uint8_t priority, uint8_t loop)
+{
+    v->seq = seq;
+    v->size = size;
+    v->index = 0;
+    v->priority = priority;
+    v->loop = loop;
+    v->active = 1;
+    v->noise = (v == &voice[EFFECT_B]) ? 0xBEEFu : 0xACE1u;
+    load(v);
+}
+
+
+/* Render one voice; update slow envelope and sweep every 16 samples. */
+static int16_t oscillator(Voice *v)
+{
+    int16_t raw;
+    uint16_t p, amp;
+
+    if (!v->active)
+        return 0;
+
+    p = v->phase;
+    v->phase = (uint16_t)(p + v->step);
+
+    switch (v->wave) {
+    case NOISE:
+        if (v->phase < p)
+            v->noise = (uint16_t)((v->noise >> 1) ^ ((v->noise & 1u) ? 0xB400u : 0u));
+        raw = (v->noise & 1u) ? 127 : -127;
+        break;
+    case SINE:
+        raw = sine[p >> 11];
+        break;
+    case SQUARE:
+        raw = (p & 0x8000u) ? 127 : -127;
+        break;
+    default: {
+        uint16_t x = p >> 7;
+        raw = (int16_t)(x < 256u ? x : 511u - x) - 128;
+        break;
+    }
+    }
+
+    /* 32-sample attack/release ramps reduce abrupt segment-boundary clicks. */
+    amp = v->envelope;
+    if (v->elapsed < 32u)
+        amp = (amp * v->elapsed) >> 5;
+    if (v->left < 32u)
+        amp = (amp * v->left) >> 5;
+
+    raw = (int16_t)((raw * (int16_t)amp) / 256);
+    ++v->elapsed;
+
+    if ((v->elapsed & 15u) == 0u) {
+        if (v->sweep != 0) {
+            int32_t step = (int32_t)v->step + v->sweep;
+            if (step < STEP(70))
+                step = STEP(70);
+            if (step > STEP(4500))
+                step = STEP(4500);
+            v->step = (uint16_t)step;
+        }
+        if (v->decay != 0)
+            v->envelope = v->envelope > v->decay ? v->envelope - v->decay : 0;
+    }
+
+    if (--v->left == 0u) {
+        if (++v->index == v->size) {
+            if (v->loop)
+                v->index = 0;
+            else
+                v->active = 0;
+        }
+        if (v->active)
+            load(v);
+    }
+
+    return raw;
+}
+
+
+/* Each group product fits a signed 16-bit integer. Clip only after gain. */
+static uint8_t sample(void)
+{
+    int16_t m = oscillator(&voice[MELODY]);
+    int16_t a = oscillator(&voice[EFFECT_A]);
+    int16_t b = oscillator(&voice[EFFECT_B]);
+    int16_t bass_sample = oscillator(&voice[BASS]);
+    int16_t y;
+
+    /* Advance every oscillator even when muted; only suppress the output. */
+    if (muted)
+        return 128u;
+
+    y = (int16_t)(((m + bass_sample) * (int16_t)music_gain) / 128
+                + ((a + b) * (int16_t)effect_gain) / 128);
+
+    if (y > 127)
+        y = 127;
+    if (y < -127)
+        y = -127;
+
+    return (uint8_t)(128 + y);
+}
+
+#ifndef AUDIO_HOST_TEST
+/* auto_psv permits const-table access. Clear the flag on entry so a new flag
+ * at exit can reveal an overrun during instrumented tests. Measure on hardware. */
+void __attribute__((interrupt, auto_psv)) _T3Interrupt(void)
+{
+    IFS0bits.T3IF = 0;
+    __asm__ volatile ("" ::: "memory");
+    OC1RS = sample();
+    __asm__ volatile ("" ::: "memory");
+}
+#else
+uint8_t audio_test_sample(void)
+{
+    return sample();
+}
+#endif
+
+
+/* Configure exclusive audio resources after board clock/PPS initialization.
+ * Unsupported FCY returns false without changing the current playback state. */
+bool audio_init(uint32_t hz)
+{
+    if (hz != 16000000UL)
+        return false;
+
+#ifndef AUDIO_HOST_TEST
+    IEC0bits.T3IE = 0;
+    IEC0bits.T2IE = 0;
+    IEC0bits.OC1IE = 0;
+    T2CON = 0;
+    T3CON = 0;
+    OC1CON = 0;
+
+    TMR2 = 0;
+    PR2 = 255;
+    OC1R = 128;
+    OC1RS = 128;
+    OC1CONbits.OCTSEL = 0;
+    OC1CONbits.OCM = 6;
+    IFS0bits.T2IF = 0;
+    IFS0bits.OC1IF = 0;
+
+    TMR3 = 0;
+    PR3 = 1279;
+    IFS0bits.T3IF = 0;
+    IPC2bits.T3IP = 3;
+#endif
+
+    memset(voice, 0, sizeof voice);
+    master = AUDIO_DEFAULT_MASTER_VOLUME;
+    music = AUDIO_DEFAULT_MUSIC_VOLUME;
+    sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
+    muted = false;
+    update_gains();
+    initialized = true;
+
+#ifndef AUDIO_HOST_TEST
+    T2CONbits.TON = 1;
+    T3CONbits.TON = 1;
+    IEC0bits.T3IE = 1;
+#endif
+    return true;
+}
+
+/* Clear every voice under lock, preserving gain and mute settings. */
+void audio_reset(void)
+{
+    uint16_t k = lock();
+    memset(voice, 0, sizeof voice);
+    unlock(k);
+}
+
+
+/* Restart both music voices together. Unknown tracks are ignored. */
+void audio_start_music(AudioTrack track)
+{
+    uint16_t k;
+    if (!initialized || track != AUDIO_TRACK_BATTLE)
+        return;
+
+    k = lock();
+    begin(&voice[MELODY], battle, COUNT(battle), 0, 1);
+    begin(&voice[BASS], bass, COUNT(bass), 0, 1);
+    unlock(k);
+}
+
+/* Stop melody and bass only; active sound effects continue. */
+void audio_stop_music(void)
+{
+    uint16_t k = lock();
+    voice[MELODY].active = 0;
+    voice[BASS].active = 0;
+    unlock(k);
+}
+
+
+/* Use a free effect slot first. Otherwise steal the lower priority slot only
+ * for an equal/higher priority request; ties choose EFFECT_A. No queue is kept. */
+static int choose(uint8_t priority)
+{
+    int i;
+    if (!voice[EFFECT_A].active)
+        return EFFECT_A;
+    if (!voice[EFFECT_B].active)
+        return EFFECT_B;
+
+    i = voice[EFFECT_A].priority <= voice[EFFECT_B].priority ? EFFECT_A : EFFECT_B;
+    return priority >= voice[i].priority ? i : -1;
+}
+
+/* Validate the event and atomically allocate/start its priority-ranked sequence. */
+bool audio_play_effect(AudioEffect e)
+{
+    int i;
+    uint16_t k;
+    if (!initialized || (unsigned)e >= AUDIO_EFFECT_COUNT)
+        return false;
+
+    k = lock();
+    i = choose(effects[e].priority);
+    if (i >= 0)
+        begin(&voice[i], effects[e].seq, effects[e].size, effects[e].priority, 0);
+    unlock(k);
+    return i >= 0;
+}
+
+/* Build a test tone outside the critical section; copy it into persistent
+ * storage before starting playback. Priority 4 competes with end-of-game effects. */
+bool audio_play_tone(uint16_t hz, uint16_t duration)
+{
+    int i;
+    uint16_t k;
+    Segment tone;
+    if (!initialized || hz < 100 || hz > 3000 || !duration || duration > 5000)
+        return false;
+
+    tone = (Segment){STEP(hz), MS(duration), 0, SINE, 240, 0};
+    k = lock();
+    i = choose(4);
+    if (i >= 0) {
+        Segment *s = &tones[i - EFFECT_A];
+        *s = tone;
+        begin(&voice[i], s, 1, 4, 0);
+    }
+    unlock(k);
+    return i >= 0;
+}
+
+
+/* Clamp the uint8_t percentage domain 0..255 to the supported range 0..100. */
+static uint8_t clamp_volume(uint8_t p)
+{
+    return p > 100 ? 100 : p;
+}
+
+/* Update master volume and cached combined gains atomically. */
+void audio_set_master_volume(uint8_t p)
+{
+    uint16_t k = lock();
+    master = clamp_volume(p);
+    update_gains();
+    unlock(k);
+}
+
+/* Update the melody/bass group gain without restarting playback. */
+void audio_set_music_volume(uint8_t p)
+{
+    uint16_t k = lock();
+    music = clamp_volume(p);
+    update_gains();
+    unlock(k);
+}
+
+/* Update the effect group gain without restarting playback. */
+void audio_set_effect_volume(uint8_t p)
+{
+    uint16_t k = lock();
+    sfx = clamp_volume(p);
+    update_gains();
+    unlock(k);
+}
+
+/* Mute output only; oscillators continue so unmuting preserves elapsed time. */
+void audio_set_mute(bool m)
+{
+    uint16_t k = lock();
+    muted = m;
+    unlock(k);
+}
+
+/* Take a consistent snapshot of active voices, including muted voices. */
+bool audio_is_playing(void)
+{
+    uint16_t k = lock();
+    bool result = voice[MELODY].active || voice[EFFECT_A].active ||
+                  voice[EFFECT_B].active || voice[BASS].active;
+    unlock(k);
+    return result;
+}

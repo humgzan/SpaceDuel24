@@ -1,0 +1,23 @@
+* Passive input network with LM386 nominal 50k input resistance
+VIN PWM 0 AC 1
+R1 PWM LP 5.1k
+C1 LP 0 10n
+C2 LP AC_IN 1u
+R2 AC_IN AMP_IN 100k
+R3 AMP_IN 0 2.2k
+RIN AMP_IN 0 50k
+.options meascplxfmt=cartesian
+.ac dec 100 10 1Meg
+.meas ac LP_440 FIND mag(V(LP)) AT=440
+.meas ac LP_880 FIND mag(V(LP)) AT=880
+.meas ac LP_1320 FIND mag(V(LP)) AT=1320
+.meas ac LP_3K FIND mag(V(LP)) AT=3000
+.meas ac LP_CARRIER FIND mag(V(LP)) AT=62500
+.meas ac LP_CARRIER_DB PARAM 20*log10(LP_CARRIER)
+.meas ac IN_440 FIND mag(V(AMP_IN)) AT=440
+.meas ac IN_880 FIND mag(V(AMP_IN)) AT=880
+.meas ac IN_1320 FIND mag(V(AMP_IN)) AT=1320
+.meas ac IN_3K FIND mag(V(AMP_IN)) AT=3000
+.meas ac IN_CARRIER FIND mag(V(AMP_IN)) AT=62500
+.meas ac IN_CARRIER_DB PARAM 20*log10(IN_CARRIER)
+.end
