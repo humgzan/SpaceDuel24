@@ -1,20 +1,19 @@
-/* STANDALONE DUAL-PLAYER INPUT DEMO.
- * Copied from Puzehan's local test main; generated with OpenAI Codex assistance.
- * Build a separate demo target with SPACEDUEL_INPUT_DEMO defined. Without
- * that macro this file defines no main, ISR or configuration words.
- * See docs/joystick-demo.md for the exact four source files and Watch steps.
- * Demo only: nominal FCY=4 MHz, PGx1, Timer1=1 ms. Do not combine this entry
- * point/configuration with the team's main, Timer1 ISR or config_bits.c.
+/* STANDALONE DUAL-PLAYER INPUT TEST for Puzehan's team contribution.
+ * Generated with OpenAI Codex assistance; P1 hardware measurements supplied
+ * by Puzehan. Team usage and ownership are documented in
+ * docs/joystick-integration.md.
+ *
+ * TEAM INTEGRATION: replace this test entry point with the game's main.
+ * board_inputs_init/poll and joystick_get_player/take_fire are the reusable
+ * interfaces. Supply actual FCY and the shared millisecond timestamp.
+ * Test clock settings live in board/config_bits.c. This test's Timer1 ISR
+ * must be replaced by the team's single shared time base during integration.
+ *
+ * Watch player1Input/player2Input, inputError and the consume flags below.
+ * Legacy P1 Watch names are retained. firePressed now means a queued shot
+ * is pending, so it stays set until the game consumes the event.
+ * Keep both sticks centered for the first 64 updates (about 64 ms).
  */
-#if defined(SPACEDUEL_INPUT_DEMO)
-#include <xc.h>
-#pragma config FNOSC = FRC
-#pragma config POSCMOD = NONE
-#pragma config IESO = OFF
-#pragma config FWDTEN = OFF
-#pragma config JTAGEN = OFF
-#pragma config ICS = PGx1
-
 #include <stdint.h>
 #include <xc.h>
 #include "../board/board.h"
@@ -99,5 +98,3 @@ int main(void)
         Nop();  // WATCH BREAKPOINT: both player snapshots are updated.
     }
 }
-
-#endif /* SPACEDUEL_INPUT_DEMO */

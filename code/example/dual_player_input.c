@@ -5,8 +5,7 @@
  * Keep outside the MPLAB source list unless intentionally integrating it.
  * If moved, update the relative board.h include path.
  */
-#include "dual_player_input.h"
-#include "../board/board.h"
+#include "../../code/board/board.h"
 
 extern uint16_t team_now_ms(void);
 
