@@ -2,7 +2,7 @@
 
 版本日期：2026-12-01（团队约定对齐版）。适用芯片：PIC24FJ64GA002，28 脚 SPDIP。本文对应此分支实现，供输入、游戏、显示和板级配置组员共同使用。
 
-本次调整保持团队现有 main、游戏、屏幕、音频、芯片配置及 MPLAB 本地设置原样。交接代码为输入驱动、接口说明、无 main 接入示例及测试结果记录。硬件测试 main、主机测试入口、模拟头文件和本地配置均不随本次提交上传。
+本次调整保持团队现有 main、游戏、屏幕、音频、芯片配置及 MPLAB 本地设置原样。交接代码包含输入驱动、`code/demo/main.c` 独立测试入口、`code/examples/dual_player_input.c/.h` 团队包装示例、说明和结果记录。独立 demo 的入口、中断及测试配置仅在定义 `SPACEDUEL_INPUT_DEMO` 时启用，默认不影响团队构建。主机回归入口、模拟头文件和本地工程配置仍不上传。
 
 模块负责人：Puzehan。硬件需求和玩家 1 的实测数据由 Puzehan 提供；当前驱动实现、测试代码与本文使用 OpenAI Codex 辅助生成。代码已保留来源注释。本文是输入模块交接说明，整组最终提交仍须包括课程要求的其他材料。
 
@@ -32,9 +32,10 @@
 | `code/drivers/adc.c/.h` | ADC1 初始化和逐通道转换 | 保留，统一 ADC1 所有权 |
 | `code/board/pinmap.h` | 六个输入信号、通道和物理脚号 | 与全组引脚分配一致 |
 | `code/board/board.c/.h` | 输入 GPIO 和 ADC 硬件适配 | 保留，与团队板级代码合并 |
-| `docs/examples/dual_player_input.c` | 无 main、无 ISR、无配置位的接入示例 | 按团队时基采用或移植，不自动加入固件 |
+| `code/demo/main.c` | 自带测试 main、Timer1 和测试配置；需定义 demo 宏 | 仅在独立 demo 目标编译 |
+| `code/examples/dual_player_input.c/.h` | 无 main、无 ISR、无配置位的接入包装及声明 | 按团队时基采用或移植，不自动加入固件 |
 
-仓库现有 MPLAB 项目已列出上述驱动源文件，本次不改项目配置。最终由团队现有 `main()` 提供入口，团队提供共享时基和唯一一套芯片配置。本输入模块不定义 main、中断服务函数或配置位；仅有输入库不能代替完整应用进行独立链接。
+仓库现有 MPLAB 项目已列出上述驱动源文件，本次不改项目配置。最终由团队现有 `main()` 提供入口，团队提供共享时基和唯一一套芯片配置。输入核心和接入包装不定义 main、中断服务函数或配置位；可独立运行的测试入口另放在 code/demo。使用完整测试程序的构建清单、宏和 Watch 方法见 [独立 demo 说明](joystick-demo.md)。
 
 `board.c/.h`、`pinmap.h`、`adc.c/.h` 在当前分支基线中原本为空，本次填入输入所需实现。将来合并时，如果团队已在这些共享文件中加入其他功能，应逐项合并，保留双方功能，不整文件替换。
 
@@ -117,10 +118,11 @@ RB4、RA4 与副振荡器复用，须关闭 SOSC；初始化发现 `SOSCEN=1` �
 
 ## 7. 团队实际接入示例
 
-以下示例同步保存在 `docs/examples/dual_player_input.c`，不定义 main 或定时器。组员实现 `team_now_ms()`，从全组共享的 1 ms 时基返回低 16 位；若源计数为 32 位，读取应由团队时基接口保证原子性。现有团队接口若名称不同，在接入层适配，不另建第二套时基。示例按 `BOARD_INPUT_POLL_MS=5` 控制采样；将文件移入游戏源代码前调整包含路径。
+以下示例同步保存在 `code/examples/dual_player_input.c`，声明在同目录的 `dual_player_input.h`，不定义 main 或定时器。团队 main 可包含 `../examples/dual_player_input.h`，并显式将示例 .c 加入编译。组员实现 `team_now_ms()`，从全组共享的 1 ms 时基返回低 16 位；若源计数为 32 位，读取应由团队时基接口保证原子性。现有团队接口若名称不同，在接入层适配，不另建第二套时基。示例按 `BOARD_INPUT_POLL_MS=5` 控制采样；将文件移入游戏源代码前调整包含路径。
 
 ```c
-#include "../../code/board/board.h"
+#include "dual_player_input.h"
+#include "../board/board.h"
 
 extern uint16_t team_now_ms(void);
 
@@ -344,7 +346,7 @@ bool adc_read(uint16_t channel, uint16_t *out);
 
 ### 最小接入方式
 
-保留团队已有 main 和板级初始化，按第 3 节接线。板级时钟配置完成后调用一次 `board_inputs_init()`，由共享时基安排每 5 ms 调用 `board_inputs_poll()`。两只摇杆保持松手，分别获取 `JoystickPlayerInput` 快照，待 ready=true 后使用速度和开火接口。第 7 节给出了完整调用包装，换局时显式复位旧事件。
+保留团队已有 main 和板级初始化，按第 3 节接线。板级时钟配置完成后调用一次 `board_inputs_init()`，由共享时基安排每 5 ms 调用 `board_inputs_poll()`。两只摇杆保持松手，分别获取 `JoystickPlayerInput` 快照，待 ready=true 后使用速度和开火接口。第 7 节给出了完整调用包装，换局时显式复位旧事件。单独测试硬件时另用 code/demo/main.c，按 [demo 说明](joystick-demo.md) 构建，不替换团队 main。
 
 ### 启动前改配置
 
@@ -423,7 +425,7 @@ uint16_t held = joystick_button_update(&key, 0u, 22u, 20u); // 0
 | `fireDown` | 消抖后的按住状态 |
 | `pendingFire`, `totalFirePresses` | 保留事件和累计有效按下次数 |
 
-在团队调用 `joystick_get_player()` 后的下一条语句打断点，通过 Watch 查看传入的 P1/P2 快照变量。变量名取决于团队调用层，本库不额外导出 `player1Input`、`adcXRaw` 或消费命令等测试全局变量。
+在团队调用 `joystick_get_player()` 后的下一条语句打断点，通过 Watch 查看传入的 P1/P2 快照变量。变量名取决于团队调用层，输入核心不额外导出 `player1Input`、`adcXRaw` 或消费命令等测试全局变量；这些观察变量由独立 code/demo/main.c 提供，详见 [Watch 操作](joystick-demo.md#4-watch-与测试顺序)。
 
 测试消抖必须让程序连续运行，再暂停查看累计次数。持续在每个采样点暂停，会改变实物变化与软件时基的关系。测试事件保留时由调用层暂时不消费，然后通过 `joystick_take_fire()` 逐个读取；已保存的快照不会自动更新，消费后需重新获取。
 
@@ -439,20 +441,20 @@ uint16_t held = joystick_button_update(&key, 0u, 22u, 20u); // 0
 
 ## 13. 软件验证与当前边界
 
-测试 main 和模拟头文件按约定仅保留在负责人本地，未包含在本分支；随分支共享测试结果记录。以下示例编译命令可从仓库根目录运行，不把示例自动加入 MPLAB。详细记录、编译器信息和待测硬件项目见 `test-results/input-alignment-2026-12-01.md`；主机回归的原始执行命令保存在结果文本中，但该测试入口不随本次交付。
+硬件测试 main 已共享到 code/demo/main.c，可按独立 demo 说明编译和烧录；主机测试 main 和模拟头文件仍仅在本地，不加入固件。分支同时共享软件结果记录。以下示例编译命令可从仓库根目录运行，不把示例自动加入 MPLAB。详细记录、编译器信息和待测硬件项目见 `test-results/input-alignment-2026-12-01.md`；主机回归的原始执行命令保存在结果文本中，但该测试入口不随本次交付。
 
 从仓库根目录可编译检查无 main 接入示例（只生成目标文件，不链接、不运行）：
 
 ```bash
 cc -std=c99 -Wall -Wextra -Werror \
-  -c docs/examples/dual_player_input.c \
+  -c code/examples/dual_player_input.c \
   -o /tmp/spaceduel24-input-example.o
 
 ```
 
 | 验证 | 当前记录 |
 | --- | --- |
-| 输入代码与本地测试入口的 XC16 生产和 SNAP 调试构建 | 已通过；测试入口和配置不在本次提交中 |
+| 输入代码与本地测试入口的 XC16 生产和 SNAP 调试构建 | 已通过；现已将带测试配置的独立入口共享到 code/demo/main.c，默认禁用 |
 | 双人映射、自动校准、独立事件、延迟消费、多次排队 | 软件测试通过 |
 | 长按、时间回绕、无效输入、重新校准、计数饱和 | 软件测试通过 |
 | ADC 顺序、GPIO 配置、模拟位保留和采样失败状态保留 | 模拟寄存器/ADC 测试通过 |
@@ -462,7 +464,7 @@ cc -std=c99 -Wall -Wextra -Werror \
 
 此前本地独立测试调试构建记录为程序 4851 字节、静态数据 266 字节（含调试保留）。该记录包含未提交的测试入口，不代表输入库自身或最终游戏的内存占用，也不是运行时栈峰值。驱动不动态分配内存。`JoystickState` 的尺寸应以目标编译器结果为准，主机和 PIC24 不一定相同。
 
-当前交接提供双人输入模块、接口文档和无 main 接入示例，整组演示由团队现有应用接入。课程对最终 API 文档、基础/进阶示例、演示材料和 AI 使用的要求仍应按最终交付检查；本文和源文件已注明 AI 辅助来源。
+当前交接提供双人输入模块、独立硬件 demo、接口文档和无 main 接入示例，整组游戏由团队现有应用接入。课程对最终 API 文档、基础/进阶示例、演示材料和 AI 使用的要求仍应按最终交付检查；本文和源文件已注明 AI 辅助来源。
 
 ## 14. 常见问题
 

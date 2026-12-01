@@ -94,8 +94,8 @@ screen initialization, PPS routes, physical clock, or game match state.
 
 ## Evidence and local validation
 
-The test entrypoints and mock headers are intentionally local-only and are not included in this branch. The result text records the local commands; the complete host harness cannot be rerun from this branch alone. The main-free example compile check is in [joystick-integration.md](../joystick-integration.md#13-软件验证与当前边界).
-The checked example lives in [dual_player_input.c](../examples/dual_player_input.c).
+The host test entrypoints and mock headers are intentionally local-only and are not included in this branch. The result text records the local commands; the complete host harness cannot be rerun from this branch alone. The main-free example compile check is in [joystick-integration.md](../joystick-integration.md#13-软件验证与当前边界).
+The checked example lives in [dual_player_input.c](../../code/examples/dual_player_input.c).
 Results: [software-validation-2026-12-01.txt](software-validation-2026-12-01.txt).
 Do not add tests/mocks to the MCU include search path or these host test mains
 to the MPLAB firmware project.
@@ -119,3 +119,7 @@ The 5 ms host schedule test checks arithmetic only, not physical PERF-01.
 No physical pass is inferred from compilation, mock registers or earlier
 single-player raw readings. Add dated observations/screenshots/video using
 these same IDs when the team runs the physical checks; keep failures and retests.
+
+## Demo layout follow-up
+
+The optional integration example has moved to code/examples/dual_player_input.c/.h. A guarded standalone firmware demo is now shared at code/demo/main.c; its test configuration is confined to that demo. The earlier build results above remain historical results from before the move. See [demo instructions](../joystick-demo.md) and [layout validation](demo-layout-2026-12-01.md).

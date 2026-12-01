@@ -1,7 +1,7 @@
 # Testing
 
 > Current input validation: [2026-12-01 record](test-results/input-alignment-2026-12-01.md).
-> Software/mock results and physical checks are recorded separately. Test mains stay local.
+> Software/mock results and physical checks are recorded separately. Host test mains stay local; a guarded hardware demo is shared separately.
 
 Use this document to define repeatable tests and record their results.
 
@@ -173,3 +173,7 @@ preserved. New regression mains are host-only and are not firmware sources.
 | 2026-12-01 | BOARD-02/03, GAME-08 input boundary | e9685af + local edits | Pass, mocked hardware only | [Record](test-results/input-alignment-2026-12-01.md) |
 | 2026-12-01 | BOARD-01/02/03, JOY-01 through JOY-07 physical | e9685af + local edits | Not run | [Hardware checklist](test-results/input-alignment-2026-12-01.md#physical-acceptance-remaining) |
 | 2026-12-01 | GAME-08, INT-01, AUDIO-02, PERF-01 physical | e9685af + local edits | Not run | [Hardware checklist](test-results/input-alignment-2026-12-01.md#physical-acceptance-remaining) |
+
+## Standalone demo layout - 2026-12-01
+
+The hardware test entry is shared as guarded code/demo/main.c; the team integration wrappers are code/examples/dual_player_input.c/.h. Neither is automatically added to the team MPLAB source list. Host test mains and mock headers stay local. See [demo build and Watch instructions](joystick-demo.md) and [build-only validation](test-results/demo-layout-2026-12-01.md).
