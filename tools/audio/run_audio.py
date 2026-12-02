@@ -25,6 +25,7 @@ SPICE = ROOT / 'hardware/audio/ltspice'
 LIB = ROOT
 RATE, WAV_RATE, CARRIER = 12500, 44100, 62500
 DIGITAL_WAV_GAIN = .70
+ANALOG_VOLTS_PER_FS = 1.5
 DURATION_MS, PREROLL = 9500, .35
 N = DURATION_MS * RATE // 1000
 # Every interval includes its complete effect and a short gap. Music runs for one loop.
@@ -183,12 +184,12 @@ def deck(out, averaged):
         '.save V(PWM) V(LP) V(AMP_IN) V(AMP_OUT) V(SPK)',
         '.options plotwinsize=0',
         f'.meas tran SPK_RMS RMS V(SPK) FROM {PREROLL} TO {PREROLL+N/RATE}',
-        '.meas tran SPK_POWER_MW PARAM 1000*SPK_RMS*SPK_RMS/8',
+        '.meas tran SPK_POWER_MW PARAM 1000*SPK_RMS*SPK_RMS/4',
         f'.meas tran SPK_MAX MAX V(SPK) FROM {PREROLL} TO {PREROLL+N/RATE}',
         f'.meas tran SPK_MIN MIN V(SPK) FROM {PREROLL} TO {PREROLL+N/RATE}']
     for i,(_,a,b) in enumerate(SECTIONS,1):
         lines += [f'.meas tran S{i:02}_RMS RMS V(SPK) FROM {PREROLL+a/1000:.6f} TO {PREROLL+b/1000:.6f}',
-            f'.meas tran S{i:02}_POWER_MW PARAM 1000*S{i:02}_RMS*S{i:02}_RMS/8']
+            f'.meas tran S{i:02}_POWER_MW PARAM 1000*S{i:02}_RMS*S{i:02}_RMS/4']
     if not averaged:
         lines += [f'.meas tran PWM_T TRIG V(PWM) VAL=1.65 TD={PREROLL} RISE=1 TARG V(PWM) VAL=1.65 TD={PREROLL} RISE=2', '.meas tran PWM_HZ PARAM 1/PWM_T']
     f=out/(name+'.cir'); f.write_text('\n'.join(lines+['.end','']))
@@ -201,15 +202,15 @@ def create_schematic(out, cir, averaged):
     # Derive the showcase from the audited source schematic; pin 4 is at (1088,400).
     asc=(SPICE/'Audio_Simulation.asc').read_bytes().decode('latin1')
     lines=asc.splitlines(); clean=[]; skip=False
-    remove_flags={'FLAG 32 992 mod','FLAG 32 1088 0','FLAG 640 992 ramp','FLAG 640 1088 0'}
+    remove_flags={'FLAG -96 992 mod','FLAG -96 1088 0','FLAG 512 992 ramp','FLAG 512 1088 0'}
     for line in lines:
         if line.startswith('SYMBOL '):
-            skip=line.startswith(('SYMBOL SD_V 32 992 ','SYMBOL SD_V 640 992 '))
+            skip=line.startswith(('SYMBOL SD_V -96 992 ','SYMBOL SD_V 512 992 '))
             if skip: continue
         elif not line.startswith(('WINDOW ','SYMATTR ')):
             skip=False
         if skip or line in remove_flags or line.startswith('TEXT '): continue
-        if line.startswith('SYMBOL SD_B 32 800 '): line='SYMBOL SD_V 32 800 R0'
+        if line.startswith('SYMBOL SD_B -96 800 '): line='SYMBOL SD_V -96 800 R0'
         if line=='SYMATTR InstName BPWM': line='SYMATTR InstName VPWM'
         if line.startswith('SYMATTR Value V=if('): line='SYMATTR Value PWL FILE="pwm_input.txt"'
         clean.append(line)
@@ -352,7 +353,7 @@ def overview(out, digital, analog=None, mode='PWM'):
 
 def filter_plot(out):
     """Compute the loaded passive network response, including nominal 50-kohm input."""
-    f=np.geomspace(10,1e6,1800); w=2j*np.pi*f; rload=1/(1/2200+1/50000); z=100000+rload+1/(w*1e-6)
+    f=np.geomspace(10,1e6,1800); w=2j*np.pi*f; rload=1/(1/2200+1/50000); z=50000+rload+1/(w*1e-6)
     zlp=1/(w*1e-8+1/z); lp=zlp/(5100+zlp); inp=lp*rload/z
     fig,ax=plt.subplots(figsize=(8.8,4.2),layout='constrained')
     ax.semilogx(f,20*np.log10(abs(lp)),color=NAVY,label='LP / PWM'); ax.semilogx(f,20*np.log10(abs(inp)),color=TEAL,label='AMP_IN / PWM'); ax.axvspan(220,3000,color=TEAL,alpha=.08,label='Typical audio band'); ax.axvline(CARRIER,color=ORANGE,ls='--',label='62.5 kHz carrier'); ax.set(xlabel='Frequency (Hz)',ylabel='Magnitude (dB)',xlim=(10,1e6),title='Passive input network | analytical loaded response'); ax.legend(loc='lower left',ncols=2,frameon=False,fontsize=8)
@@ -372,8 +373,8 @@ def analyze(out,counts,raw,averaged):
     hi_rate=WAV_RATE*8; x=PREROLL+np.arange(round(N/RATE*hi_rate))/hi_rate
     spk=raw.interp('v(spk)',x); analog=resample_poly(spk,1,8)
     digital=read_digital(out)
-    clipped=wav16(out/'Analog_Demo.wav',analog)
-    # Voltage-to-PCM calibration: 1 V = 1 full-scale. No normalization in this pair.
+    clipped=wav16(out/'Analog_Demo.wav',analog / ANALOG_VOLTS_PER_FS)
+    # Voltage-to-PCM calibration: 1.5 V = 1 full-scale. No normalization in this pair.
     with (out/'report_metrics.csv').open('w',newline='') as fp:
         cw=csv.writer(fp); cw.writerow(['section','start_s','end_s','digital_peak_FS','digital_RMS_FS','speaker_peak_V','speaker_RMS_V','speaker_DC_V','load_power_mW','AC_load_power_mW','WAV_clipped_frames','digital_limit_samples'])
         for label,a,b in [('All',0,DURATION_MS),*SECTIONS]:
@@ -382,7 +383,7 @@ def analyze(out,counts,raw,averaged):
             avg=float(np.mean(ys)); rms=float(np.sqrt(np.mean(ys**2))); peak=float(np.max(np.abs(ys)))
             dc=counts[a*RATE//1000:b*RATE//1000]
             ac=rms*rms-avg*avg; wa=analog[a*WAV_RATE//1000:b*WAV_RATE//1000]
-            cw.writerow([label,a/1000,b/1000,float(np.max(np.abs(ds))),float(np.sqrt(np.mean(ds**2))),peak,rms,avg,125*rms*rms,125*max(0,ac),int(np.count_nonzero(abs(wa)>1)),int(np.count_nonzero((dc==1)|(dc==255)))])
+            cw.writerow([label,a/1000,b/1000,float(np.max(np.abs(ds))),float(np.sqrt(np.mean(ds**2))),peak,rms,avg,250*rms*rms,250*max(0,ac),int(np.count_nonzero(abs(wa)>ANALOG_VOLTS_PER_FS)),int(np.count_nonzero((dc==1)|(dc==255)))])
     overview(out,digital,analog,'averaged duty' if averaged else 'PWM')
     say(f'Analog WAV: {len(analog)/WAV_RATE:.3f} s, clipped output frames: {clipped}.')
 
@@ -424,7 +425,7 @@ def write_manifest(out, mode, compiler):
         'python': sys.version, 'gcc': subprocess.check_output([compiler,'--version'],text=True).splitlines()[0],
         'duration_s': N/RATE, 'sample_rate_hz': RATE, 'carrier_hz': CARRIER,
         'playback_volumes_percent': {name:int(re.search(r'#define AUDIO_DEFAULT_'+name.upper()+r'_VOLUME (\d+)u', (LIB/'code/audio/audio.h').read_text()).group(1)) for name in ('master','music','effect')},
-        'digital_wav_gain': DIGITAL_WAV_GAIN, 'analog_wav_volts_per_FS': 1,
+        'digital_wav_gain': DIGITAL_WAV_GAIN, 'analog_wav_volts_per_FS': ANALOG_VOLTS_PER_FS,
         'preroll_s': PREROLL, 'files': {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()
         for p in inputs if p.is_file()}}
     (out/'run-manifest.json').write_text(json.dumps(manifest,indent=2))

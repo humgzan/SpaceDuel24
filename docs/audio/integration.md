@@ -9,17 +9,19 @@ At FCY=16 MHz, T2 prescaler 1:1, PR2=255 gives 62.5 kHz PWM. T3 prescaler 1:1, P
 The user reports audible output from the prior three-tone program, with an abnormal-sounding first tone. The exact speaker response and rated power are not verified. No hardware change is required for this test.
 
 ```
-RB7 -- R1 5.1k --+-- C2 1uF -- R2 100k --+-- LM386 pin 3
+RB7 -- R1 5.1k --+-- C2 1uF -- R2 50k (2 x 100k parallel) --+-- LM386 pin 3
                  |                       |
                C1 10nF                  R3 2.2k
                  |                       |
                 GND                     GND
 LM386 pin 2,4 -> GND; pin 6 -> USB 5V; pins 1,7,8 open
-Pin 5 -> C3 +220uF- -> speaker +; speaker - -> GND
+Pin 5 -> C3 +220uF- -> both speaker + terminals; both speaker - terminals -> GND
 Pin 5 -> R4 10 ohm -> C4 (100nF + 100nF in series) -> GND
 Pin 6 -> C5 100nF and C6 10uF in parallel -> GND
 PIC24 3.3V and LM386 5V remain separate; grounds are common.
 ```
+Two 100 kOhm resistors in parallel form R2 (50 kOhm). Two identical 8 ohm speakers in parallel present a nominal 4 ohm load. Load power is the total for the pair; each identical modeled branch receives half. Solo music has +5.8 dB trim; active effects briefly lower the music trim while preserving the effects gain.
+
 The first-order input RC filter has an unloaded corner of about 3.1 kHz. The speaker response is not measured; game effects emphasize midrange and higher frequencies. Keep the initial volume moderate; overlapping voices can saturate the digital mixer at high settings; master/group gain is applied before final clipping. Increase volume gradually and check for analog clipping or speaker overload. References: https://www.ti.com/lit/ds/symlink/lm386.pdf ; https://ww1.microchip.com/downloads/en/DeviceDoc/39881e.pdf ; https://ww1.microchip.com/downloads/en/DeviceDoc/39704a.pdf .
 
 ## Public API

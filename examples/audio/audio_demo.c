@@ -319,11 +319,19 @@ static int16_t oscillator(Voice *v)
 }
 
 
-/* Each group product fits a signed 16-bit integer. Clip only after gain. */
+/* Q7 music trim: +5.8 dB solo. While effects play, leave headroom for
+ * their transients. Slew over samples to avoid abrupt volume changes. */
+#define MUSIC_SOLO_Q7 250
+#define MUSIC_UNDER_FX_Q7 104
+static int16_t music_trim = MUSIC_SOLO_Q7;
+
+/* Render four voices, then combine the two independently scaled groups. */
 static void demo_tick(void);
 static uint8_t sample(void)
 {
     demo_tick();
+    int16_t target = (effect_gain && (voice[EFFECT_A].active || voice[EFFECT_B].active))
+                   ? MUSIC_UNDER_FX_Q7 : MUSIC_SOLO_Q7;
     int16_t m = oscillator(&voice[MELODY]);
     int16_t a = oscillator(&voice[EFFECT_A]);
     int16_t b = oscillator(&voice[EFFECT_B]);
@@ -334,8 +342,16 @@ static uint8_t sample(void)
     if (muted)
         return 128u;
 
-    y = (int16_t)(((m + bass_sample) * (int16_t)music_gain) / 128
-                + ((a + b) * (int16_t)effect_gain) / 128);
+    /* Fast attack (~3 ms), slower recovery (~12 ms) at 12.5 kHz. */
+    if (music_trim > target) {
+        music_trim -= 4;
+        if (music_trim < target) music_trim = target;
+    } else if (music_trim < target) {
+        ++music_trim;
+    }
+    int16_t music_sample = ((m + bass_sample) * (int16_t)music_gain) / 128;
+    y = (int16_t)(((int32_t)music_sample * music_trim) / 128)
+      + ((a + b) * (int16_t)effect_gain) / 128;
 
     if (y > 127)
         y = 127;
@@ -394,6 +410,7 @@ bool audio_init(uint32_t hz)
 #endif
 
     memset(voice, 0, sizeof voice);
+    music_trim = MUSIC_SOLO_Q7;
     master = AUDIO_DEFAULT_MASTER_VOLUME;
     music = AUDIO_DEFAULT_MUSIC_VOLUME;
     sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
@@ -414,6 +431,7 @@ void audio_reset(void)
 {
     uint16_t k = lock();
     memset(voice, 0, sizeof voice);
+    music_trim = MUSIC_SOLO_Q7;
     unlock(k);
 }
 

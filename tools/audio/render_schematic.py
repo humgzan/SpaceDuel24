@@ -57,7 +57,7 @@ def render(path,out):
                 ax.text(x+48,y+58,caption,fontsize=8,ha='center')
             else: ax.text(x+18,y+25,caption,fontsize=8)
     ax.set_title(path.stem+' | source-coordinate connectivity view\nLM386: pin 2 and pin 4 = GND; pin 6 = +5 V',fontsize=15)
-    ax.set_xlim(-40,1860);ax.set_ylim(1150,70);ax.set_aspect('equal');ax.axis('off')
+    ax.set_xlim(-240,2190);ax.set_ylim(1150,0);ax.set_aspect('equal');ax.axis('off')
     out.mkdir(parents=True,exist_ok=True)
     for ext in ('png','svg'): fig.savefig(out/(path.stem+'_schematic.'+ext),dpi=180,bbox_inches='tight')
     plt.close(fig)

@@ -5,7 +5,7 @@ The PIC24 audio driver mixes looping music and two concurrent effects. Timer3 up
 ## Try the demo
 
 - [Digital WAV](media/Digital_Demo.wav) from the C mixer, with fixed playback gain of 0.70.
-- [Simulated analog WAV](media/Analog_Demo.wav) from the modeled 8 ohm load, at 1 V per full scale.
+- [Simulated analog WAV](media/Analog_Demo.wav) from the modeled 4 ohm parallel speaker pair, at 1.5 V per full scale.
 
 ![Digital and simulated analog comparison](media/01_showcase_comparison.png)
 
@@ -13,9 +13,11 @@ Both WAVs cover the same 9.5-second sequence. The analog export uses a simplifie
 
 See [integration.md](integration.md) for the API, hardware wiring and bench checks. The editable [LTspice schematic](../../hardware/audio/ltspice/Audio_Simulation.asc) shows the filter, amplifier and speaker load.
 
+Two 100 kOhm resistors in parallel form R2 (50 kOhm). Two identical 8 ohm speakers in parallel present a nominal 4 ohm load. Load power is the total for the pair; each identical modeled branch receives half. Solo music uses a 250/128 trim (about +5.8 dB); with active effects the trim ramps toward 104/128.
+
 ![LTspice audio simulation schematic](media/circuit-schematic.png)
 
-The PWM stimulus, 8 ohm speaker equivalent and RLEAK are simulation elements. Use the wiring notes for the physical circuit.
+The PWM stimulus, two resistive speaker equivalents and RLEAK are simulation elements. Use the wiring notes for the physical circuit.
 
 ## Test and regenerate
 

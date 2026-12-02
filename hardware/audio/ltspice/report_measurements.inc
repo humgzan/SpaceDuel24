@@ -1,6 +1,6 @@
 * Report measurements. SI units unless a name specifies otherwise.
 * 250-300 ms = 44 cycles at 880 Hz or 22 at 440 Hz.
-.save V(PWM) V(LP) V(AMP_IN) V(AMP_OUT) V(SPK) I(RSPK)
+.save V(PWM) V(LP) V(AMP_IN) V(AMP_OUT) V(SPK) I(RSPK1) I(RSPK2)
 .options plotwinsize=0
 .meas tran LP_AVG AVG V(LP) FROM 250m TO 300m
 .meas tran LP_RMS RMS V(LP) FROM 250m TO 300m
@@ -28,9 +28,9 @@
 .meas tran SPK_AC_RMS PARAM sqrt(max(0,SPK_RMS*SPK_RMS-SPK_AVG*SPK_AVG))
 .meas tran AMP_GAIN_RMS PARAM AMP_OUT_AC_RMS/AMP_IN_AC_RMS
 .meas tran AMP_GAIN_DB PARAM 20*log10(AMP_GAIN_RMS)
-.meas tran SPK_POWER_MW PARAM 1000*SPK_RMS*SPK_RMS/8
-.meas tran SPK_AC_POWER_MW PARAM 1000*SPK_AC_RMS*SPK_AC_RMS/8
-.meas tran SPK_CURRENT_RMS RMS I(RSPK) FROM 250m TO 300m
+.meas tran SPK_POWER_MW PARAM 1000*SPK_RMS*SPK_RMS/4
+.meas tran SPK_AC_POWER_MW PARAM 1000*SPK_AC_RMS*SPK_AC_RMS/4
+.meas tran SPK_CURRENT_RMS RMS (I(RSPK1)+I(RSPK2)) FROM 250m TO 300m
 .meas tran SPK_WAV_MIN MIN V(SPK) FROM 0 TO 300m
 .meas tran SPK_WAV_MAX MAX V(SPK) FROM 0 TO 300m
 .meas tran AMP_IN_DC_EARLY AVG V(AMP_IN) FROM 225m TO 250m
