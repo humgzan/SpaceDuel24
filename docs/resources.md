@@ -75,7 +75,7 @@ Keep pin and channel names in `code/board/pinmap.h`.
 
 | Setting | Agreement | Location |
 | --- | --- | --- |
-| Instruction frequency, `FCY` | Existing display code assumes 16 MHz. Confirm the actual clock. | Shared definition in `code/board/board.h` |
+| Instruction frequency, `FCY` | Confirm the actual team clock; the display assumption of 16 MHz is not a clock configuration. Input ADC supports 1..16 MHz. | Team board startup; pass actual FCY to `board_inputs_init()` |
 | Oscillator setup | Configure once during startup | `code/board/board.c` and configuration bits |
 | Analog and digital pin modes | Configure from the agreed pin map | `code/board/board.c` |
 | PPS mapping | Configure all selected peripheral routes together | `code/board/board.c` |
@@ -189,7 +189,7 @@ These are initial targets to check on hardware.
 
 | Operation | Proposed target |
 | --- | --- |
-| Sample and process both joysticks | Every 5–10 ms |
+| Sample and process both joysticks | Every 5 ms using the shared timestamp (`BOARD_INPUT_POLL_MS`); measure on hardware |
 | Update game state | Every 10 ms using elapsed time |
 | Refresh moving graphics | About 20 frames/s initially |
 | Update displayed countdown | When the displayed second changes |

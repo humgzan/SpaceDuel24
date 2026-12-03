@@ -1,0 +1,24 @@
+2026-12-01 input alignment validation
+Revision: e9685af plus local alignment edits
+Host: Apple clang 21.0.0; C99; -Wall -Wextra -Werror; ASan + UBSan
+Command: cc -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. code/joystick/joystick.c tests/joystick_test.c -o /private/tmp/spaceduel24-align-n7ib8ekh/joystick-test
+Exit: 0
+
+Command: /private/tmp/spaceduel24-align-n7ib8ekh/joystick-test
+Exit: 0
+PASS dual input: startup calibration, independent motion/fire, retained multiple shots, long holds, time wrap, invalid inputs, re-calibration and queue saturation
+Host JoystickState storage: 128 bytes
+Command: cc -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/mocks code/joystick/joystick.c code/board/board.c tests/input_integration_test.c -o /private/tmp/spaceduel24-align-n7ib8ekh/integration-test
+Exit: 0
+
+Command: /private/tmp/spaceduel24-align-n7ib8ekh/integration-test
+Exit: 0
+PASS BOARD-02/03, GAME-08 input boundary, shared 5 ms schedule, 4/16 MHz forwarding, wrap, stale data and ADC failure (host mocks)
+production build: exit 0
+                 Total "program" memory used (bytes):         0x1401  (5121) 7%
+                 Total "data" memory used (bytes):           0xba  (186) 2%
+debug build: exit 0
+                 Total "program" memory used (bytes):         0x1401  (5121) 7%
+                 Total "data" memory used (bytes):          0x10a  (266) 3%
+Host and XC16 integration example compile: exit 0
+No physical board/display/game performance test was performed.
