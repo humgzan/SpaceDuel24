@@ -1,0 +1,13 @@
+Total "program" memory used (bytes):         0x48d2  (18642) 28%
+Total "data" memory used (bytes):          0x5ec  (1516) 18%
+BUILD SUCCESSFUL (total time: 862ms)
+Connecting to MPLAB Snap
+Connecting to MPLAB Snap
+Target device PIC24FJ64GA002 found.
+Programming/Verify complete
+Connecting to MPLAB Snap
+Target device PIC24FJ64GA002 found.
+Programming/Verify complete
+Connecting to MPLAB Snap
+Target device PIC24FJ64GA002 found.
+Programming/Verify complete

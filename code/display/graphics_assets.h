@@ -1,3 +1,9 @@
+/**
+ * @file graphics_assets.h
+ * @brief RGB565 palette, glyphs and ship sprites. Public interface.
+ * @details See docs/architecture.md and docs/resources.md for integration boundaries.
+ * @note AI-assisted documentation and refactoring. See docs/contributions.md.
+ */
 #ifndef GRAPHICS_ASSETS_H
 #define GRAPHICS_ASSETS_H
 

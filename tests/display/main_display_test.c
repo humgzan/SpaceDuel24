@@ -1,17 +1,10 @@
-/* Standalone ONLY. Owns config bits, Timer1 and main. */
+/* Separate target. Link board.c, config_bits.c, ADC and joystick support. */
 #ifndef RENDERER_HOST_TEST
-#define FCY 16000000UL
-#pragma config POSCMOD = NONE, OSCIOFNC = OFF, FCKSM = CSDCMD, FNOSC = FRCPLL
-#pragma config FWDTEN = OFF, ICS = PGx1, JTAGEN = OFF
-
-#include <xc.h>
-#include <stdint.h>
-#include <libpic30.h>
-#include "siqi_pins.h"
-#include "siqi_spi.h"
-#include "siqi_st7796.h"
+#include "../../code/board/board.h"
+#include "../../code/drivers/spi.h"
+#include "../../code/display/st7796.h"
 #endif
-#include "renderer.h"
+#include "../../code/display/renderer.h"
 #define SHIP_SIZE 48
 #define BULLET_SIZE 8
 #define MAX_BULLETS RENDERER_SHOTS
@@ -32,37 +25,6 @@ typedef RendererShot Bullet;
 static Plane p[2];
 static Bullet b[2][MAX_BULLETS];
 static uint8_t scenario;
-#ifndef RENDERER_HOST_TEST
-static volatile uint16_t clock_ticks;
-
-void __attribute__((interrupt, no_auto_psv)) _T1Interrupt(void)
-{
-    IFS0bits.T1IF = 0;
-    ++clock_ticks;
-}
-
-static void Timer1_Start(void)
-{
-    T1CON = 0;
-    TMR1 = 0;
-    T1CONbits.TCKPS = 3;
-    PR1 = 2500u - 1u; // 40 ms at FCY = 16 MHz, prescale 256
-    clock_ticks = 0u;
-    IFS0bits.T1IF = 0;
-    IPC0bits.T1IP = 4;
-    IEC0bits.T1IE = 1;
-    T1CONbits.TON = 1;
-}
-
-static void Timer1_Stop(void)
-{
-    T1CONbits.TON = 0;
-    IEC0bits.T1IE = 0;
-    IFS0bits.T1IF = 0;
-}
-
-#endif
-
 static int16_t Bounce(int16_t pos, int16_t *v, int16_t lo, int16_t hi)
 {
     pos += *v;
@@ -196,9 +158,9 @@ static void RunRound(uint8_t mode)
 {
     uint16_t tick=0,target,end;
     StartRound(mode);
-    Timer1_Start();
+    uint16_t start = board_millis();
     while(tick<ROUND_TICKS && p[0].hp && p[1].hp) {
-        target=clock_ticks;
+        target=((uint16_t)(board_millis() - start) / 40u);
         if(target==tick) continue;
         if(target>ROUND_TICKS) target=ROUND_TICKS;
         while(tick<target && p[0].hp && p[1].hp) {
@@ -209,21 +171,21 @@ static void RunRound(uint8_t mode)
         SubmitFrame(tick);
         Renderer_UpdateEffects(40UL*tick);
     }
-    end=clock_ticks;
+    end=((uint16_t)(board_millis() - start) / 40u);
     FinishRound(40UL*end);
     tick=end;
     while((uint16_t)(tick-end)<85u) {
-        target=clock_ticks;
+        target=((uint16_t)(board_millis() - start) / 40u);
         if(target==tick) continue;
         tick=target;
         Renderer_UpdateEffects(40UL*tick);
         Renderer_UpdateResult(40UL*(tick-end));
     }
-    Timer1_Stop();
 }
 
 int main(void)
 {
+    board_clock_init();
     Siqi_PinsInit();
     Siqi_SPI_Init();
     Siqi_ST7796_Init();

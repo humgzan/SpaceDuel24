@@ -1,0 +1,79 @@
+\clearpage
+\subsection{Application, board, bus and audio}
+\captionof{table}{Direct calls in the example sources. Lines refer to \code{6388b9d}.}
+{\footnotesize\renewcommand{\arraystretch}{1.17}
+\begin{tabularx}{\linewidth}{@{}lYlr@{}}
+\toprule Header & Function & Caller & Line\\\midrule
+game.h & \texttt{game\_init} & main.c & 172\\
+ & \texttt{game\_update} & main.c & 44\\
+view.h & \texttt{view\_begin} & main.c & 161\\
+ & \texttt{view\_tick} & main.c & 206\\
+board.h & \texttt{board\_clock\_init} & main.c & 188\\
+ & \texttt{board\_millis} & main.c & 112\\
+ & \texttt{board\_audio\_pin\_init} & main.c & 196\\
+ & \texttt{board\_inputs\_init} & main.c & 92\\
+ & \texttt{board\_inputs\_poll} & main.c & 95\\
+ & \texttt{Siqi\_PinsInit} & main.c & 189\\
+adc.h & \texttt{adc\_init} & board.c & 44\\
+ & \texttt{adc\_read} & board.c & 28\\
+spi.h & \texttt{Siqi\_SPI\_Init} & main.c & 190\\
+ & \texttt{Siqi\_SPI\_HasError} & diagnostics.c & 64\\
+ & \texttt{Siqi\_SPI\_Transfer} & diagnostics.c & 62\\
+ & \texttt{Siqi\_SPI\_WriteBuffer} & diagnostics.c & 63\\
+audio.h & \texttt{audio\_init} & main.c & 196\\
+ & \texttt{audio\_reset} & main.c & 52\\
+ & \texttt{audio\_start\_music} & main.c & 178\\
+ & \texttt{audio\_stop\_music} & test.c & 113\\
+ & \texttt{audio\_play\_effect} & main.c & 54\\
+ & \texttt{audio\_play\_tone} & test.c & 27\\
+ & \texttt{audio\_set\_master\_volume} & test.c & 110\\
+ & \texttt{audio\_set\_music\_volume} & test.c & 117\\
+ & \texttt{audio\_set\_effect\_volume} & test.c & 118\\
+ & \texttt{audio\_set\_mute} & test.c & 103\\
+ & \texttt{audio\_is\_playing} & test.c & 38\\
+ & \texttt{audio\_test\_sample} & test.c & 9\\
+\bottomrule\end{tabularx}}
+\code{audio_test_sample} is available only in host tests. The ADC calls reside in the board adapter.
+\clearpage
+\subsection{Joystick, panel and renderer}
+\captionof{table}{Direct calls in the example sources. Lines refer to \code{6388b9d}.}
+{\footnotesize\renewcommand{\arraystretch}{1.17}
+\begin{tabularx}{\linewidth}{@{}lYlr@{}}
+\toprule Header & Function & Caller & Line\\\midrule
+joystick.h & \texttt{joystick\_default\_config} & main.c & 197\\
+ & \texttt{joystick\_init} & input\_trace.c & 32\\
+ & \texttt{joystick\_update} & input\_trace.c & 35\\
+ & \texttt{joystick\_get\_player} & main.c & 96\\
+ & \texttt{joystick\_take\_fire} & main.c & 135\\
+ & \texttt{joystick\_reset\_fire} & main.c & 169\\
+ & \texttt{joystick\_set\_calibration} & diagnostics.c & 38\\
+ & \texttt{joystick\_recalibrate} & diagnostics.c & 39\\
+ & \texttt{joystick\_map\_axis} & input\_trace.c & 21\\
+ & \texttt{joystick\_button\_init} & input\_trace.c & 24\\
+ & \texttt{joystick\_button\_update} & input\_trace.c & 25\\
+st7796.h & \texttt{Siqi\_ST7796\_Init} & main.c & 191\\
+ & \texttt{Siqi\_ST7796\_SetService} & main.c & 199\\
+ & \texttt{Siqi\_ST7796\_Service} & diagnostics.c & 25\\
+ & \texttt{Siqi\_ST7796\_FillRect} & panel\_check.c & 20\\
+ & \texttt{Siqi\_ST7796\_FillScreen} & diagnostics.c & 67\\
+ & \texttt{Siqi\_ST7796\_DrawSprite16} & diagnostics.c & 68\\
+renderer.h & \texttt{Renderer\_Init} & main.c & 192\\
+ & \texttt{Renderer\_UpdateBackground} & view.c & 114\\
+ & \texttt{Renderer\_SetHP} & diagnostics.c & 76\\
+ & \texttt{Renderer\_SetHearts} & diagnostics.c & 77\\
+ & \texttt{Renderer\_SetEnergy} & diagnostics.c & 78\\
+ & \texttt{Renderer\_SetTimer} & diagnostics.c & 79\\
+ & \texttt{Renderer\_DrawFrame} & view.c & 112\\
+ & \texttt{Renderer\_DrawShip} & diagnostics.c & 75\\
+ & \texttt{Renderer\_ClearShip} & diagnostics.c & 85\\
+ & \texttt{Renderer\_MoveShip} & diagnostics.c & 83\\
+ & \texttt{Renderer\_DrawBullet} & diagnostics.c & 80\\
+ & \texttt{Renderer\_ClearBullet} & diagnostics.c & 82\\
+ & \texttt{Renderer\_SpawnSpark} & view.c & 116\\
+ & \texttt{Renderer\_DestroyShip} & view.c & 90\\
+ & \texttt{Renderer\_UpdateEffects} & view.c & 120\\
+ & \texttt{Renderer\_ShowResult} & view.c & 94\\
+ & \texttt{Renderer\_ResultVisible} & view.c & 103\\
+ & \texttt{Renderer\_UpdateResult} & view.c & 122\\
+\bottomrule\end{tabularx}}
+The panel example illustrates the rectangle primitive. The game renderer also calls it in \code{code/display/renderer.c} at line 290.

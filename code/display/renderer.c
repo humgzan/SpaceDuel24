@@ -1,5 +1,11 @@
+/**
+ * @file renderer.c
+ * @brief Scene composition, HUD and timed effects. Implementation.
+ * @details See docs/architecture.md and docs/resources.md for integration boundaries.
+ * @note AI-assisted documentation and refactoring. See docs/contributions.md.
+ */
 #include "renderer.h"
-#include "siqi_st7796.h"
+#include "st7796.h"
 #include "graphics_assets.h"
 #include <string.h>
 
@@ -224,6 +230,7 @@ static void commit_scene(void)
         Box b=boxes[i];
         for(y=b.y;y<b.b;++y) for(x=b.x;x<b.r;x+=CHUNK) {
             w=min2(CHUNK,b.r-x);
+            Siqi_ST7796_Service();
             row(&current,x,y,w,before);
             row(&next,x,y,w,after);
             for(k=0;k<w;) {
@@ -300,12 +307,12 @@ void Renderer_SetTimer(uint8_t seconds)
 static void bar(unsigned i,int x,int n,int old,uint16_t color)
 {
     int top=i?25:265;
-    int h=n*190/100, prev=old*190/100;
+    int h=n*190/100, prev=0;
     int lo,hi;
     if(old>100) {
         fill(x,top,8,190,COLOR_LIGHTGRAY);
         prev=0;
-    }
+    } else prev=old*190/100;
     lo=min2(h,prev); hi=max2(h,prev);
     if(hi>lo) fill(x,top+(i?lo:190-hi),8,hi-lo,h>prev?color:COLOR_LIGHTGRAY);
 }
@@ -526,12 +533,29 @@ static void peace(void)
     static const uint16_t *const letters[] = {
         Bitmap_P, Bitmap_E, Bitmap_A, Bitmap_C, Bitmap_E
     };
-    unsigned i, r, c;
-    for (i=0; i<5; ++i)
+    /* Visible columns only. A's two full-width crossbar rows extend
+     * beyond its 12-column legs. Ignore those four trailing bits. */
+    static const uint8_t width[] = {13, 11, 12, 13, 11};
+    enum { SCALE = 3, GAP = 4, LETTERS = 5 };
+    unsigned i, r, c, length = (LETTERS-1)*GAP;
+    unsigned x = (SIQI_LCD_WIDTH-16u*SCALE)/2u, y;
+    for (i=0; i<LETTERS; ++i) length += width[i];
+    y = (SIQI_LCD_HEIGHT-length*SCALE)/2u;
+    /* Rotate the whole word clockwise about the display center. */
+    for (i=0; i<LETTERS; ++i) {
         for (r=0; r<16; ++r)
-            for (c=0; c<16; ++c)
+            for (c=0; c<width[i]; ++c)
                 if (letters[i][r] & (0x8000u >> c))
-                    Siqi_ST7796_FillRect(48+48*i+3*c,216+3*r,3,3,COLOR_BLUE);
+                    fill(x+(15u-r)*SCALE,y+c*SCALE,SCALE,SCALE,COLOR_BLUE);
+        y += (width[i]+GAP)*SCALE;
+    }
+}
+
+/* Keep both the burst and its 35px cleanup box outside the draw banner. */
+static unsigned firework_x(unsigned phase)
+{
+    static const uint8_t draw_x[4] = {65, 107, 213, 255};
+    return result_mode == RENDERER_DRAW ? draw_x[phase] : 65u+60u*phase;
 }
 
 void Renderer_UpdateResult(uint32_t elapsed_ms)
@@ -544,8 +568,8 @@ void Renderer_UpdateResult(uint32_t elapsed_ms)
         for (j=0; j<2; ++j) {
             unsigned y = i==1 ? (j ? 430 : 286) : (j ? 190 : 50);
             if (fire_phase < 4)
-                Siqi_ST7796_FillRect(49+60*fire_phase,y-16,35,35,SKY);
-            Firework(65+60*phase,y,(phase+j)%2 ? COLOR_CYAN : COLOR_ORANGE);
+                Siqi_ST7796_FillRect(firework_x(fire_phase)-16u,y-16,35,35,SKY);
+            Firework(firework_x(phase),y,(phase+j)%2 ? COLOR_CYAN : COLOR_ORANGE);
         }
     }
     fire_phase = phase;
@@ -580,3 +604,8 @@ void Renderer_ShowResult(RendererResult result)
     Renderer_UpdateResult(0);
 }
 
+
+uint8_t Renderer_ResultVisible(void)
+{
+    return result_mode >= 0;
+}

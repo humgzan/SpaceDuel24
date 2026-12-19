@@ -3,7 +3,8 @@ VIN PWM 0 AC 1
 R1 PWM LP 5.1k
 C1 LP 0 10n
 C2 LP AC_IN 1u
-R2 AC_IN AMP_IN 100k
+R2A AC_IN AMP_IN 100k
+R2B AC_IN AMP_IN 100k
 R3 AMP_IN 0 2.2k
 RIN AMP_IN 0 50k
 .options meascplxfmt=cartesian

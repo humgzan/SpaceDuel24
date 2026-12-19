@@ -1,5 +1,7 @@
 # SpaceDuel24 双人摇杆与开火模块使用说明
 
+> Historical input-only guide. For current board startup, timing and example builds, see [interfaces](interfaces.md).
+
 版本日期：2026-12-01（团队约定对齐版）。适用芯片：PIC24FJ64GA002，28 脚 SPDIP。本文对应此分支实现，供输入、游戏、显示和板级配置组员共同使用。
 
 本次调整保持团队现有 main、游戏、屏幕、音频、芯片配置及 MPLAB 本地设置原样。交接代码为输入驱动、接口说明、无 main 接入示例及测试结果记录。硬件测试 main、主机测试入口、模拟头文件和本地配置均不随本次提交上传。

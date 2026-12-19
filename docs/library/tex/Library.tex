@@ -1,0 +1,431 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+\usepackage{setspace}
+\singlespacing
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{microtype,xcolor,listings,tabularx}
+\usepackage[hidelinks,bookmarksopen=true,bookmarksopenlevel=1]{hyperref}
+\hypersetup{pdftitle={SpaceDuel24: Software Library and API Reference},pdfauthor={SpaceDuel24 Team}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\newcommand{\note}[1]{\par\smallskip #1\par}
+\newcommand{\code}[1]{{\small\texttt{\detokenize{#1}}}}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+\definecolor{basic}{rgb}{0,0,255}
+
+\lstdefinestyle{customstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize\color{black},
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4
+}
+\lstset{style=customstyle,language=C,xleftmargin=1.6em}
+
+
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{15pt}
+\lhead{\textbf{EE 2361 Final Project: SpaceDuel24}}
+\rhead{Fall 2026}
+\cfoot{\thepage}
+\title{
+    \vspace{-1.5cm}
+    \textbf{EE 2361: Introduction to Microcontrollers}\\[0.3cm]
+    \Large Final Project: SpaceDuel24\\[0.2cm]
+    \large Software Library and API Reference
+}
+\author{SpaceDuel24 Team}
+\date{December 17, 2026}
+\begin{document}
+\maketitle
+\begingroup
+\setlength{\parskip}{0pt}
+\small
+\tableofcontents
+\endgroup
+\clearpage
+\section{SpaceDuel24 library}
+{\large\itshape Two-player real-time control on the PIC24FJ64GA002\par}
+SpaceDuel24 combines a joystick interface, an SPI display driver and a four-voice audio mixer. The game is one client of these libraries. A different application can read the controls without a display, render a scene without the game rules or play audio without either player.
+
+\subsection{Reading guide}
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Section & Where to start\\\midrule
+Program flow & Page \pageref{flow}. Follow a joystick press from digital polling through the next frame.\\
+Basic examples & Page \pageref{basic}. Bring up a single peripheral and check the expected output.\\
+Advanced examples & Pages \pageref{advanced}--\pageref{diagnostics}. Run the game, exercise optional interfaces and reproduce the host checks.\\
+API reference & Page \pageref{api} onward. Signatures, arguments, results and a call site for each public function.\\
+Companion guides & Hardware.pdf maps the board. Validation.pdf records the image, measurements and field tests.\\\bottomrule
+\end{tabularx}}
+
+\subsection{Building the application}
+Open \code{SpaceDuel24.X} in MPLAB X. The recorded build uses MPLAB X 6.35, XC16 2.10 and PIC24F-GA-GB DFP 1.11.479. Select the PIC24FJ64GA002 and the connected programmer. Build the production configuration, then program the target with both sticks centered.
+
+Keep the \code{code/} folder beside the project. The production target contains one entry point in \code{app/main.c}. Keep alternate examples and host tests outside that target.
+
+\note{\textbf{Porting rule.} Start with the board pin map and clock. Reserve Timer1 for elapsed time, Timer2 and OC1 for PWM, Timer3 for mixing, ADC1 for both sticks and SPI1 for the TFT. The match rules in \code{game.c} require no PIC registers.}
+
+{\small Source baseline \href{https://github.com/humgzan/SpaceDuel24/tree/628f40f}{628f40f}. This guide and the two supplemental diagnostics were prepared with OpenAI Codex assistance. See the team's contribution record for component provenance.}
+
+\newpage
+\section{Program flow}\label{flow}
+\subsection{From a joystick press to a frame}
+\textbf{Startup.} Configure the clock and Timer1, route the TFT pins and initialize SPI1, the panel and renderer. Route OC1 and start audio if available. The game can continue without sound. Register the foreground service callback only after setup.
+
+\textbf{Calibration.} Keep both sticks centered during the default 64-sample average. Read AN0/AN1 for P1 and AN4/AN5 for P2. The default dead zone spans eight counts on either side of center. Both controls must report ready before play begins.
+
+\textbf{Foreground loop.} The same service routine runs during long display transfers. It may update the game, but it must never start another draw. The outer loop alone starts rounds and renders snapshots.
+
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Nominal interval & Work and state ownership\\\midrule
+$80\,\mu$s & Timer3 computes the next mixed duty code.\\
+1 ms & Timer1 increments the millisecond counter.\\
+5 ms & Poll both sticks. A stable active-low transition queues a press after 20 ms of debounce. Hold one pending request until the game takes a step.\\
+20 ms & Execute at most one movement and collision step per update. Accept valid shots and publish hit counters.\\
+40 ms & Request a display snapshot. A terminal result may bypass this interval. This is a target, not measured FPS.\\\bottomrule
+\end{tabularx}}
+
+\subsection{Keeping time during a slow draw}
+The elapsed time is the unsigned 16-bit difference between the current tick and the start tick. For example, starting at 63,000 and reading 7,464 after wrap gives 10,000 ms elapsed. A 30-second round fits within the 65.536-second counter period. Missed movement steps are skipped. Remaining seconds are rounded up until the deadline.
+
+\note{\textbf{Example.} If servicing stops for 100 ms, the next update advances movement once. The countdown includes all 100 ms as long as Timer1 interrupts continue. A display stall can still affect motion.}
+
+\newpage
+\section{Basic hardware examples}\label{basic}
+Each example isolates one output or input. Build one at a time. The three programs use the same board clock and keep the production game intact on disk.
+
+\subsection{Build a standalone example}
+In MPLAB X, create a separate standalone project for the PIC24FJ64GA002 with XC16 2.10 and the PIC24F-GA-GB 1.11.479 device pack. Use Add Existing Item to reference files in place so their relative includes resolve. Start each project with these four files:
+\begin{lstlisting}[numbers=none]
+code/board/board.c         code/board/config_bits.c
+code/drivers/adc.c         code/joystick/joystick.c
+\end{lstlisting}
+The shared board object calls the ADC and joystick drivers even when the example only uses the clock. Add exactly one row below. Paths start at the repository root.
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Project & Additional sources\\\midrule
+Panel & \code{examples/display/panel_check.c}\newline
+\code{code/drivers/spi.c} and \code{code/display/st7796.c}\\
+Sticks & \code{examples/joystick/main.c}\\
+Tone & \code{examples/audio/tone_check.c} and \code{code/audio/audio.c}\\\bottomrule
+\end{tabularx}}
+Use Clean and Build with the default device linker script. Keep the game main, audio demo, host mocks and test defines out of these projects. A successful link creates a separate image. Programming that image replaces the game on the target. Save the working production HEX before a bench run.
+
+\subsection{Draw a reference square}
+Connect SCK, MOSI, CS, DC and RESET to RB8 through RB12 in order. Use the module supply and common ground shown in Hardware.pdf. The panel example runs these calls once.
+\begin{lstlisting}
+board_clock_init();
+Siqi_PinsInit();
+Siqi_SPI_Init();
+Siqi_ST7796_Init();
+Siqi_ST7796_FillScreen(0xFFFFu);
+Siqi_ST7796_FillRect(136, 216, 48, 48, 0xF800u);
+panel_fault = Siqi_SPI_HasError();
+\end{lstlisting}
+Expect a red square on white with 136 pixels on either side and 216 pixels above and below. A zero fault flag indicates no detected SPI timeout. Check the visible result separately.
+
+\newpage
+\subsection{Read both sticks and their built-in switches}
+Use 3.3~V and common ground. Each joystick provides two analog axes and a built-in push switch labeled SW. Press the stick shaft down to fire. The prototype uses no separate pushbuttons.
+{\small\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule Signal & P1 & P2\\\midrule
+VRx, VRy & AN0, AN1 (pins 2, 3) & AN4, AN5 (pins 6, 7)\\
+SW & RB4 (pin 11) & RA4 (pin 12)\\\bottomrule
+\end{tabularx}}
+Each SW input has its own pull-up to 3.3~V. Pressing the stick connects SW to ground. The firmware samples SW as a digital input independently of the axis conversions.
+\begin{enumerate}
+\item Start the debugger with both sticks centered and released. Let at least 64 successful updates complete before pausing at the Watch breakpoint in \code{examples/joystick/main.c}.
+\item Inspect \code{player1Input} and \code{player2Input}. Both should report \code{ready}, zero motion at rest and \code{fireRaw} equal to one. Check that \code{inputError} is zero.
+\item Move each axis separately. Resume between observations. Confirm that the corresponding raw count and signed motion change.
+\item Hold P1 down for more than 20~ms of running time. Expect a low \code{fireRaw} and one new pending event. Set \code{consumeP1Fire} to one, continue while holding and check that the queue stays empty. Release for more than 20~ms and press again. Repeat for P2 using \code{consumeP2Fire}.
+\end{enumerate}
+\subsection{Play one tone}
+Use the OC1 output on RB7 (pin 16) with the filter, LM386N and speakers in Hardware.pdf. The separate tone example starts the clock and requests one note.
+\begin{lstlisting}
+board_clock_init();
+tone_started = board_audio_pin_init() && audio_init(BOARD_FCY_HZ)
+               && audio_play_tone(440u, 1000u);
+\end{lstlisting}
+Run without breakpoints during playback. Expect one second of 440~Hz audio followed by silence. Reset to repeat. If \code{tone_started} is true but no sound is audible, check the PWM output and amplifier path. The longer \code{audio_demo.c} contains its own mixer and belongs in a different project.
+
+See the basic example results in Validation.pdf for automated checks and the separate bench procedure.
+\newpage
+\section{Advanced examples}\label{advanced}
+\subsection{Integrate the three libraries}
+Use the production target for this example. The following excerpt shows the foreground control flow in \code{code/app/main.c}. The callback registered above the loop allows the LCD driver to service input between transfers.
+
+\begin{lstlisting}
+Siqi_ST7796_SetService(service_game);
+while (1)
+{
+    service_game();
+    if (start_requested)
+        begin_round();
+    if (playing && view_tick(&match, board_millis())
+                && !result_shown)
+    {
+        result_since = board_millis();
+        result_shown = true;
+    }
+}
+\end{lstlisting}
+
+\textbf{Inputs and rules.} Joystick and game indices 0 and 1 correspond to the lower and upper players. Direct renderer calls use IDs 1 and 2. A shot costs 25 energy units. The game restores one unit per executed step, capped at 100. Each side has eight projectile slots.
+
+\textbf{Collision and sound.} An $8\times8$ shot travels up to six pixels per step. The rules check intermediate positions to avoid skipped contacts. Opposing shots cancel and produce a spark. A hit removes the shot and subtracts 25 HP. The application requests effects from changes in counters, so an unsuccessful shot request is silent.
+
+\textbf{Rendering.} The view copies the two player states and all shot slots, including inactive gaps. A display callback can safely advance the live match while the renderer uses that snapshot.
+
+\note{\textbf{End of round.} Four hits defeat a player. A simultaneous defeat or 30-second timeout gives PEACE. Release both SW switches after the result is visible. Then hold both. Restart is enabled one second after the result appears. The presses need not be simultaneous. The restart clears pending fire before the next clock starts.}
+
+\newpage
+\subsection{Peripheral diagnostics}
+\label{diagnostics}
+In a separate target use \code{examples/advanced/diagnostics.c} with the panel-check dependencies plus \code{renderer.c}. Keep both sticks centered. Watch \code{diagnostic_stage}. This example exercises operations that the standard frame interface usually hides.
+
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Stage & Expected behavior\\\midrule
+1 & CS stays high for test bytes A5, 55 and AA on MOSI. Inspect them with a logic analyzer if available. No panel response is expected.\\
+2 & A $16\times16$ black tile scales to $48\times48$ on white. P2 uses fixed axes. P1 averages a new center. If progress stops, inspect the ADC channels and centered position.\\
+3 & Inspect the HUD and a shot. The shot clears, the ship moves right by 48 pixels and then clears.\\
+4 & The SPI error latch is clear. Confirm the image sequence visually. A latch alone cannot detect a disconnected panel.\\\bottomrule
+\end{tabularx}}
+
+\subsection{Replay input without a board}
+From the repository root, compile with assertions enabled. The example replays a low switch at 1 ms, a bounce at 3 ms and a stable low from 4 ms. The event must occur at 24 ms, exactly once.
+\begin{lstlisting}[language={}]
+gcc -std=c99 -Wall -Wextra -Werror examples/advanced/input_trace.c code/joystick/joystick.c -o trace
+./trace
+python tests/app/run.py
+\end{lstlisting}
+Use \code{trace.exe} on Windows. The application suite also checks the audio mixer, renderer and round transitions. Inspect \code{tests/audio/test.c} for volume, mute, tone, priority and host sample calls. The host-only sample function advances synthesis without hardware.
+
+\note{\textbf{Recovery.} An SPI timeout disables SPI1. A reusable client should stop drawing, initialize the bus and panel again, reset the renderer and redraw from saved state. The current game does not automatically recover from an SPI fault.}
+
+% API START
+\newpage\section{API reference}\label{api}
+\subsection{Audio playback}
+{\footnotesize\raggedright\ttfamily\bfseries bool audio\_init(uint32\_t instruction\_hz);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace instruction\_hz in Hz, nominally 16,000,000\par\textbf{Out}\enspace bool. Starts PWM and sampling, clears voices and restores default levels. Other clock values return false without changing playback.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_reset(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace void. Stops all voices and restores the solo music gain. Retains volume and mute settings.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_start\_music(AudioTrack track);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace track, currently AUDIO\_TRACK\_BATTLE\par\textbf{Out}\enspace void. Starts or restarts the looping melody and bass. An unknown track has no effect.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_stop\_music(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace void. Stops both music voices while active effects continue.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool audio\_play\_effect(AudioEffect effect);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace effect, one of the eight sound IDs\par\textbf{Out}\enspace bool. True if accepted. False before initialization, for an invalid ID or when both slots have higher priority. There is no queue.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool audio\_play\_tone(uint16\_t hz, uint16\_t duration\_ms);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace hz 100--3000, duration\_ms 1--5000\par\textbf{Out}\enspace bool. Requests a priority-4 sine tone. Returns false before initialization or for invalid arguments.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+\newpage\subsection{Volume and test output}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_set\_master\_volume(uint8\_t percent);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace percent, 0--100\par\textbf{Out}\enspace void. Scales both groups. Default 100\%.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_set\_music\_volume(uint8\_t percent);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace percent, 0--100\par\textbf{Out}\enspace void. Scales melody and bass without restarting the track. Default 100\%.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_set\_effect\_volume(uint8\_t percent);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace percent, 0--100\par\textbf{Out}\enspace void. Scales both effect slots, including the tone. Default 50\%.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void audio\_set\_mute(bool mute);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace mute, true or false\par\textbf{Out}\enspace void. True silences the output. Voice timing continues.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool audio\_is\_playing(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace bool. True while any voice is active, even if muted or set to zero volume.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries uint8\_t audio\_test\_sample(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None. Host builds only with AUDIO\_HOST\_TEST\par\textbf{Out}\enspace uint8\_t. Advances the same mixer by one sample and returns the duty code. Silence is 128.\par}
+{\footnotesize\itshape Example\quad tests/audio/test.c\par}\vspace{3pt}
+\newpage\subsection{Board setup and ADC}
+{\footnotesize\raggedright\ttfamily\bfseries void board\_clock\_init(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace void. Waits for PLL lock, clears the tick counter and starts Timer1 at 1 ms per tick.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries uint16\_t board\_millis(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace uint16\_t. Returns milliseconds since clock initialization, wrapping every 65,536 ms.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool board\_audio\_pin\_init(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace bool. Sets RB7 as an output and maps OC1 to RP7. Returns true if the mapping reads back correctly.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool board\_inputs\_init(JoystickState *state, const JoystickConfig *config, uint32\_t instructionHz, uint16\_t nowMs);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace state storage, config for two players, instructionHz 1,000,000--16,000,000 Hz, nowMs\par\textbf{Out}\enspace bool. Configures ADC1 and six input pins, samples both players and initializes their state. On failure the state is unchanged, but hardware may already be configured.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool board\_inputs\_poll(JoystickState *state, uint16\_t nowMs);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Initialized state, nowMs\par\textbf{Out}\enspace bool. Checks pin modes, then samples both players. A repeated timestamp skips conversion. Invalid state, pin conflicts or a read failure return false.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool adc\_init(uint32\_t instructionHz);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Actual instructionHz 1,000,000--16,000,000 Hz\par\textbf{Out}\enspace bool. Configures ADC1 for single conversions. Rejects unsupported clocks before changing registers.\par}
+{\footnotesize\itshape Example\quad code/board/board.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool adc\_read(uint16\_t channel, uint16\_t *out);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace channel 0--5 or 9--12, writable out\par\textbf{Out}\enspace bool. Writes 0--1023 counts on success. Invalid arguments, a disabled ADC or a conversion timeout leave out unchanged and return false.\par}
+{\footnotesize\itshape Example\quad code/board/board.c\par}\vspace{3pt}
+\newpage\subsection{Controller state}
+{\footnotesize\raggedright\ttfamily\bfseries void joystick\_default\_config(JoystickConfig *config);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Writable config\par\textbf{Out}\enspace void. Sets per-player axis limits, an 8-count dead zone, 20 ms debounce and 64 center samples. Ignores null.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_init(JoystickState *state, const JoystickConfig *config, const JoystickRawInput raw[JOYSTICK\_PLAYER\_COUNT], uint16\_t nowMs);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace state storage, config with 1--32,767 ms debounce and 0--1,024 center samples, raw, nowMs\par\textbf{Out}\enspace bool. Copies valid settings and samples, clears queues and counters and suppresses held presses. A sample count of zero preserves fixed centers. Invalid input leaves state unchanged.\par}
+{\footnotesize\itshape Example\quad examples/advanced/input\_trace.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_update(JoystickState *state, const JoystickRawInput raw[JOYSTICK\_PLAYER\_COUNT], uint16\_t nowMs);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Initialized state, fresh raw, nowMs\par\textbf{Out}\enspace bool. Updates centering, motion and press queues. Duplicate ticks succeed without changes. Invalid samples or state return false. Check each player's ready and calibrationFailed separately.\par}
+{\footnotesize\itshape Example\quad examples/advanced/input\_trace.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_get\_player(const JoystickState *state, uint16\_t player, JoystickPlayerInput *out);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace state, player 0 or 1, writable out\par\textbf{Out}\enspace bool. Copies one player's snapshot without consuming presses. Leaves out unchanged on failure.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_take\_fire(JoystickState *state, uint16\_t player);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace state, player 0 or 1\par\textbf{Out}\enspace bool. Returns true only when it consumes one queued press.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_reset\_fire(JoystickState *state, uint16\_t player);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Freshly sampled state, player 0 or 1\par\textbf{Out}\enspace bool. Clears that player's queue. A held or pending press requires a debounced release before rearming. Invalid state or player returns false.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+\newpage\subsection{Calibration and buttons}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_set\_calibration(JoystickState *state, uint16\_t player, const JoystickPlayerConfig *calibration);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace state, player 0 or 1, calibration with valid axes and inversion flags\par\textbf{Out}\enspace bool. Applies the new axes, ends centering and recomputes motion. Preserves queued presses. Rejects invalid input without changes.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool joystick\_recalibrate(JoystickState *state, uint16\_t player);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace state, player 0 or 1\par\textbf{Out}\enspace bool. Restarts center averaging with zero motion and preserves queued presses. Returns false for fixed centers or invalid input.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries int16\_t joystick\_map\_axis(uint16\_t raw, const JoystickAxisCalibration *calibration, uint16\_t deadzone);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace raw ADC count, axis calibration, deadzone half-width in counts\par\textbf{Out}\enspace int16\_t. Returns rounded movement from -100\% to +100\%, clamped at the endpoints. The inclusive dead zone and invalid calibration return zero.\par}
+{\footnotesize\itshape Example\quad examples/advanced/input\_trace.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void joystick\_button\_init(JoystickButtonState *state, uint16\_t rawLevel, uint16\_t nowMs);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Button state storage, rawLevel active low, nowMs\par\textbf{Out}\enspace void. Seeds the stable and candidate levels without generating a press. Ignores null.\par}
+{\footnotesize\itshape Example\quad examples/advanced/input\_trace.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries uint16\_t joystick\_button\_update(JoystickButtonState *state, uint16\_t rawLevel, uint16\_t nowMs, uint16\_t debounceMs);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Button state, rawLevel active low, nowMs, debounceMs 1--32,767 ms\par\textbf{Out}\enspace uint16\_t. Returns 1 once on a debounced press and 0 for release, hold or invalid input.\par}
+{\footnotesize\itshape Example\quad examples/advanced/input\_trace.c\par}\vspace{3pt}
+\newpage\subsection{Display bus}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_PinsInit(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace void. Maps SCK1 to RP8 and SDO1 to RP9. Sets RB10--RB12 for chip select, data/command and reset. Preserves RP7 and the joystick analog channels.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_SPI\_Init(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace void. Configures SPI1 as an 8-bit master with CKP = 0 and CKE = 1. Clears the error flag.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries uint8\_t Siqi\_SPI\_HasError(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace uint8\_t. Returns 1 after a timeout until SPI initialization clears it, otherwise 0.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries uint8\_t Siqi\_SPI\_Transfer(uint8\_t data);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace data is one byte.\par\textbf{Out}\enspace uint8\_t. Returns the received byte. A timeout after 4,096 polls disables SPI1 and latches an error. Failed calls return 0, also a valid byte.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_SPI\_WriteBuffer(const uint8\_t *data, uint16\_t length);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace data points to length readable bytes.\par\textbf{Out}\enspace void. Sends bytes in order until the first failure. A null pointer or zero length sends nothing.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_ST7796\_Init(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None. Configure pins and SPI first.\par\textbf{Out}\enspace void. Resets the panel and enables RGB565 output.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+\newpage\subsection{LCD primitives}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_ST7796\_SetService(void (*service)(void));\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace service is a short, no-argument foreground callback or NULL to disable it.\par\textbf{Out}\enspace void. Registers the callback. The LCD may remain selected during a call. Avoid drawing, SPI access and LCD pin changes in the callback.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_ST7796\_Service(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace void. Calls the registered callback once if present. The renderer also calls it while comparing pixels.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_ST7796\_FillRect(uint16\_t x, uint16\_t y, uint16\_t w, uint16\_t h, uint16\_t rgb565);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace x, y are the origin in pixels. w, h are pixel dimensions. rgb565 is a 16-bit color.\par\textbf{Out}\enspace void. Clips the right and bottom edges. Skips empty rectangles and off-screen origins. Services the callback after groups of up to 192 pixels.\par}
+{\footnotesize\itshape Example\quad examples/display/panel\_check.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_ST7796\_FillScreen(uint16\_t rgb565);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace rgb565 is a 16-bit color.\par\textbf{Out}\enspace void. Fills the panel using the rectangle routine.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Siqi\_ST7796\_DrawSprite16(uint16\_t x, uint16\_t y, const uint16\_t sprite[16][16], uint8\_t scale);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace x, y are the origin in pixels. sprite is a 16 $\times$ 16 RGB565 array. scale is an integer from 1 to 10.\par\textbf{Out}\enspace void. Draws an opaque square with sides of 16 $\times$ scale pixels. Services each output row. Skips null sprites, invalid scales and partial fits.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+\newpage\subsection{Background and HUD}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_Init(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None. Call after LCD setup and before each match.\par\textbf{Out}\enspace void. Clears the scene and pending results. Starts with full health, full energy and 30 seconds.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_UpdateBackground(uint32\_t round\_ms);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace round\_ms is elapsed round time in milliseconds.\par\textbf{Out}\enspace void. Scrolls clouds when enabled. Stops on a result request.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_SetHP(uint8\_t player, uint8\_t percent);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. percent is health from 0 to 100.\par\textbf{Out}\enspace void. Caps health at 100. Updates the HUD with one heart per 25 percentage points, rounded up, or a bar when enabled.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_SetHearts(uint8\_t player, uint8\_t remaining);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. remaining is the heart count from 0 to 4.\par\textbf{Out}\enspace void. Caps the count at four and updates HUD health.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_SetEnergy(uint8\_t player, uint8\_t energy);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. energy is a percentage from 0 to 100.\par\textbf{Out}\enspace void. Caps the value at 100 and updates the energy bar.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_SetTimer(uint8\_t seconds);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace seconds is remaining time in whole seconds.\par\textbf{Out}\enspace void. Displays up to 99 seconds for both players.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+\newpage\subsection{Frames and sprites}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_DrawFrame(const RendererFrame *frame);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace frame points to a stable RendererFrame with both players, all eight shot slots each, inactive gaps and time.\par\textbf{Out}\enspace void. Updates the HUD and changed regions. Hides out-of-bounds objects and ships with zero hearts. Ignores null frames and frames after a result request.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_DrawShip(uint8\_t player, uint16\_t x, uint16\_t y);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. x, y are a valid ship origin.\par\textbf{Out}\enspace void. Shows the ship at that origin during play.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_ClearShip(uint16\_t x, uint16\_t y);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace x, y are the displayed ship origin.\par\textbf{Out}\enspace void. Removes any ship at that origin and restores the underlying scene.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_MoveShip(uint8\_t player, uint16\_t old\_x, uint16\_t old\_y, uint16\_t new\_x, uint16\_t new\_y);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. old\_x, old\_y are the previous origin. new\_x, new\_y are a valid ship origin.\par\textbf{Out}\enspace void. Uses the last rendered position when the supplied previous origin is stale.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_DrawBullet(uint8\_t player, uint16\_t x, uint16\_t y);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. x, y are a valid shot origin.\par\textbf{Out}\enspace void. Adds a shot during play. Skips duplicates for that player and requests beyond eight active slots.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_ClearBullet(uint16\_t x, uint16\_t y);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace x, y are a shot origin.\par\textbf{Out}\enspace void. Removes shots from either player at that origin.\par}
+{\footnotesize\itshape Example\quad examples/advanced/diagnostics.c\par}\vspace{3pt}
+\newpage\subsection{Effects and results}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_SpawnSpark(int16\_t cx, int16\_t cy, uint32\_t now\_ms);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace cx, cy are the center in pixels within x = 14--301 and y = 20--459. now\_ms is the current time in milliseconds.\par\textbf{Out}\enspace void. Starts a 160 ms spark. Reuses slot zero if all four slots are busy.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_DestroyShip(uint8\_t player, uint16\_t x, uint16\_t y, uint32\_t now\_ms);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace player is 1 or 2. x, y are its last valid ship origin. now\_ms is the current time in milliseconds.\par\textbf{Out}\enspace void. Removes the ship, clears its health and starts a 360 ms explosion. Keep its hearts at zero in subsequent frames.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_UpdateEffects(uint32\_t now\_ms);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace now\_ms is the current time in milliseconds.\par\textbf{Out}\enspace void. Advances effects and displays a pending result when the last effect expires. Continue calling after the final hit.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_ShowResult(RendererResult result);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace result is RENDERER\_DRAW, RENDERER\_P1\_WIN or RENDERER\_P2\_WIN.\par\textbf{Out}\enspace void. Requests the result after the last frame. Defers the banner while effects are active.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries uint8\_t Renderer\_ResultVisible(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None\par\textbf{Out}\enspace uint8\_t. Returns 1 when the renderer enters result mode, otherwise 0. This flag does not verify panel output.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void Renderer\_UpdateResult(uint32\_t elapsed\_ms);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace elapsed\_ms is milliseconds since the result request.\par\textbf{Out}\enspace void. Animates fireworks in 180 ms phases once the result is visible.\par}
+{\footnotesize\itshape Example\quad code/app/view.c\par}\vspace{3pt}
+\newpage\subsection{Game and view}
+{\footnotesize\raggedright\ttfamily\bfseries void game\_init(Game *g, uint16\_t now);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Writable g, 16-bit millisecond timestamp now\par\textbf{Out}\enspace void. Resets the match, places both ships and grants each 100 HP and 100 energy.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void game\_update(Game *g, uint16\_t now, Input in[2]);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace g, now and writable in[2]. Axes range from -100 to 100.\par\textbf{Out}\enspace void. Advances at most one step, consumes fire flags on that step and updates the match in place. Timeout takes precedence. A finished match stays unchanged.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries void view\_begin(void);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace None. Initialize the renderer before the first round.\par\textbf{Out}\enspace void. Resets presentation state and clears the previous result before the new round starts.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+{\footnotesize\raggedright\ttfamily\bfseries bool view\_tick(const Game *live, uint16\_t now);\par}\vspace{-3pt}
+{\small\raggedright\textbf{In}\enspace Live match live and 16-bit millisecond timestamp now\par\textbf{Out}\enspace bool. Draws a frame when due and updates effects. Returns true once the result is visible.\par}
+{\footnotesize\itshape Example\quad code/app/main.c\par}\vspace{3pt}
+\note{Use one Game object per match. A finished match keeps its result. Call view\_begin before game\_init on restart so a slow screen clear does not consume playing time.}
+\end{document}

@@ -1,3 +1,9 @@
+/**
+ * @file joystick.c
+ * @brief Dual-controller calibration, axis scaling and button events. Implementation.
+ * @details See docs/architecture.md and docs/resources.md for integration boundaries.
+ * @note AI-assisted documentation and refactoring. See docs/contributions.md.
+ */
 /*
  * Puzehan's joystick-module work. Generated with OpenAI Codex assistance.
  * Implements the calibrated mapping and button debounce API in joystick.h.

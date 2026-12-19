@@ -1,0 +1,161 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+\usepackage{setspace}
+\singlespacing
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{microtype,xcolor,listings,tabularx}
+\usepackage[hidelinks,bookmarksopen=true,bookmarksopenlevel=1]{hyperref}
+\hypersetup{pdftitle={SpaceDuel24: Hardware and Wiring},pdfauthor={SpaceDuel24 Team}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\newcommand{\note}[1]{\par\smallskip #1\par}
+\newcommand{\code}[1]{{\small\texttt{\detokenize{#1}}}}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+\definecolor{basic}{rgb}{0,0,255}
+
+\lstdefinestyle{customstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize\color{black},
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4
+}
+\lstset{style=customstyle,language=C,xleftmargin=1.6em}
+
+
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{15pt}
+\lhead{\textbf{EE 2361 Final Project: SpaceDuel24}}
+\rhead{Fall 2026}
+\cfoot{\thepage}
+\title{
+    \vspace{-1.5cm}
+    \textbf{EE 2361: Introduction to Microcontrollers}\\[0.3cm]
+    \Large Final Project: SpaceDuel24\\[0.2cm]
+    \large Hardware and Wiring
+}
+\author{SpaceDuel24 Team}
+\date{December 17, 2026}
+\begin{document}
+\maketitle
+\begingroup
+\setlength{\parskip}{0pt}
+
+\tableofcontents
+\endgroup
+\clearpage
+\section{Hardware and wiring}
+The PIC24 reads four analog axes and the two built-in joystick switches, drives a portrait TFT over SPI1 and sends one PWM audio stream to an amplifier. The component names below identify the prototype used for the course demonstration.
+
+\subsection{Parts and references}
+{\small\begin{tabularx}{\linewidth}{@{}p{.20\linewidth}cY@{}}
+\toprule Part & Qty & Identification and source\\\midrule
+Controller & 1 & \href{https://www.microchip.com/en-us/product/PIC24FJ64GA002}{PIC24FJ64GA002}, 28-pin SPDIP. \href{https://ww1.microchip.com/downloads/en/DeviceDoc/39881e.pdf}{Microchip family data sheet}.\\
+Display & 1 & \href{https://www.amazon.com/dp/B0CKRJ81B5}{Hosyond 4.0-inch SPI TFT, B0CKRJ81B5}. The \href{https://www.lcdwiki.com/res/MSP4021/ST7796S-Sitronix.pdf}{Sitronix ST7796S} drives a $320\times480$ RGB565 display. Touch and SD functions are unused.\\
+Joysticks & 2 & \href{https://diyables.io/products/joystick}{DIYables DIY-DIY-JOYSTICK-V2-2}, one \href{https://www.amazon.com/dp/B0DQ37P5RQ}{two-pack, B0DQ37P5RQ}. Each stick supplies X, Y and a built-in active-low SW contact.\\
+Amplifier & 1 & \href{https://www.ti.com/lit/ds/symlink/lm386.pdf}{Texas Instruments LM386N}. The board feeds the filtered PWM signal into the amplifier.\\
+Speakers & 2 & EE 2361 lab kit, \code{ELSPKR80HM23MMPCPIN01}. Each is $8\,\Omega$, 23 mm, PCB-pin. The documented parallel connection presents a nominal $4\,\Omega$ load.\\
+Programmer & 1 & MPLAB Snap, connected through the PGx1 programming pair.\\\bottomrule
+\end{tabularx}}
+
+\subsection{Interpreting the module labels}
+The display listing gives the landscape resolution. The game addresses columns 0--319 and rows 0--479. LCDWIKI's \emph{4.0inch SPI Module Arduino Demo Instructions}, Rev. 1.0, CR2019-MI5021, identifies the connector signals on page 1. Its Arduino pin numbers do not apply to this PIC24 board. Use the mapping on the next page.
+
+\note{\textbf{Source of identifiers.} The joystick order, LM386N marking and speaker kit code come from the project team. The kit code is retained exactly as supplied. The panel listing identifies the module and the controller data sheet defines its commands.}
+
+\newpage
+\section{Pin assignments and timing}\label{pins}
+\subsection{PIC24FJ64GA002, top view}
+{\small\begin{tabularx}{\linewidth}{@{}llY@{}}
+\toprule Physical pin & Signal & Connection and purpose\\\midrule
+2, 3 & AN0, AN1 & P1 horizontal and vertical voltages\\
+6, 7 & AN4, AN5 & P2 horizontal and vertical voltages\\
+11, 12 & RB4, RA4 & P1 and P2 joystick SW, respectively. Each has a pull-up to 3.3 V. Pressing the stick grounds SW.\\
+4, 5 & PGED1, PGEC1 & Reserved for programming and debugging\\
+16 & RB7 / RP7 & OC1 PWM to the audio filter\\
+17, 18 & RP8, RP9 & TFT clock and MOSI, respectively\\
+21, 22, 23 & RB10--RB12 & TFT chip select, data/command and reset\\\bottomrule
+\end{tabularx}}
+\subsection{Shared peripherals}
+Both sticks use 3.3 V and common ground. No separate fire buttons are installed. The TFT pin setup makes RB12 digital without disabling the four joystick channels. The two PPS updates preserve each other's mappings. Configuration bits allow repeated PPS changes.
+
+{\small\begin{tabularx}{\linewidth}{@{}llY@{}}
+\toprule Resource & Nominal rate & Role\\\midrule
+Instruction clock & 16 MHz & FRCPLL configuration and clock divider\\
+Timer1 & 1 kHz & Increment a 16-bit millisecond counter. At 1:1, $PR1=16{,}000-1$.\\
+Timer2 / OC1 & 62.5 kHz & Hold a duty value for five PWM cycles.\\
+Timer3 & 12.5 kHz & Mix one sample every $80\,\mu$s.\\\bottomrule
+\end{tabularx}}
+
+\subsection{Analog output}
+The documented circuit uses a $5.1\,\mathrm{k}\Omega$ resistor and 10 nF capacitor before the input coupling and attenuation network. Its unloaded RC corner is approximately $1/(2\pi RC)=3.12$ kHz. A $220\,\mu$F output capacitor couples the amplifier to the speakers. See the audio integration notes for the complete network.
+\note{These rates and the RC corner are design values. The firmware image and sound playback alone cannot establish measured clock accuracy, amplifier clipping or stack margin.}
+
+\newpage
+\section{Circuit schematic}
+\begin{center}
+\includegraphics[width=\linewidth]{../../../hardware/wiring/academic.png}
+\captionof{figure}{Team schematic for the PIC24 system. Trace the ADC inputs, display bus and audio output from the controller. Use the physical pin numbers on page \pageref{pins} for the 28-pin package.}
+\end{center}
+
+\subsection{Bring-up sequence}
+With power off, check common ground, supply connections, decoupling and the programming pair. Verify both fire pull-ups and the audio output coupling capacitor. After power-up, test the panel and inputs separately before starting the full game.
+
+\newpage
+\section{Assembly reference}
+\begin{center}
+\includegraphics[width=\linewidth]{../../../hardware/wiring/pictorial.png}
+\captionof{figure}{Wiring illustration for locating the two controllers, TFT and audio circuit. This is a build reference. Section 5 shows the assembled prototype.}
+\end{center}
+
+\subsection{Isolating a fault}
+If the display is blank, inspect reset, chip select and SPI activity. For a drifting ship, inspect the corresponding ADC pair with the stick released. For silent audio, check OC1 routing at pin 16 before tracing the filter, amplifier and speaker leads.
+\newpage
+\section{Assembled prototype}
+\subsection{System layout}
+\begin{center}
+\includegraphics[angle=180,width=.88\linewidth]{../../../Submission/Documentation/Photos/System-Assembly.jpg}
+\captionof{figure}{The two joystick modules connect to the controller board beside the TFT. The second breadboard carries the audio stage and the two speakers. The screen shows the end of a timed round.}
+\end{center}
+\subsection{Controller and programming interface}
+\begin{center}
+\includegraphics[width=.82\linewidth]{../../../Submission/Documentation/Photos/Controller-Board.jpg}
+\captionof{figure}{PIC24FJ64GA002 on the breadboard beside the Snap programmer. The jumper connections route signals to the controls, TFT and audio stage.}
+\end{center}
+\newpage
+\subsection{Audio circuit}
+\begin{center}
+\includegraphics[width=\linewidth]{../../../Submission/Documentation/Photos/Audio-Circuit.jpg}
+\captionof{figure}{Audio breadboard with the LM386N stage and two 23 mm speakers. The jumper from the controller brings the PWM output to the analog circuit.}
+\end{center}
+\subsection{From an input event to the speakers}
+The application requests a sound after a shot is accepted. Holding a switch down produces one shot, so the application does not retrigger the firing effect on each poll. A new press can request another shot while the music continues.
+
+The mixer updates the PWM duty code every five carrier cycles. The filter and amplifier then drive both speakers from the same signal. During test 09, the team heard the music and effects while moving and firing with both controllers. That observation verifies playback under game load. It does not quantify distortion or output power.
+
+See the hardware test record in \code{Validation.pdf} for the controller checks and the end-of-round photographs.
+\end{document}

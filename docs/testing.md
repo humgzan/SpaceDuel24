@@ -1,13 +1,15 @@
 # Testing
 
+> [Production build and ten hardware tests, 628f40f](validation/README.md). Earlier test records below retain their original scope.
+
 > Current input validation: [2026-12-01 record](test-results/input-alignment-2026-12-01.md).
-> Software/mock results and physical checks are recorded separately. Test mains stay local.
+> Software/mock results and physical checks are recorded separately. Test entry points stay outside the firmware target.
 
 Use this document to define repeatable tests and record their results.
 
 Run module tests first, then test the modules together. Use the same test ID when repeating a test after a fix.
 
-The test list below is planned coverage. All actual results remain `Not run` until tested.
+The tables define planned coverage. See [integrated game validation](#integrated-game-validation) for the current build and board results.
 
 ## 1. Test rules
 
@@ -114,7 +116,7 @@ Use injected samples for repeatable logic tests when possible. Repeat the releva
 | GAME-04 | Fill the projectile pool and fire again | The documented full-pool behavior occurs without writing outside the pool |
 | GAME-05 | Move a projectile into and past a target | Hits and misses follow the collision rule |
 | GAME-06 | Remove a player's remaining health | The correct win/loss result occurs and the match ends once |
-| GAME-07 | Let the 60-second countdown finish | The documented timeout result occurs |
+| GAME-07 | Let the 30-second countdown finish | The documented timeout result occurs |
 | GAME-08 | Restart after a finished match | No stale bullets, results, or input events carry into the new match |
 
 Test the game with known inputs and time values before depending on the screen.
@@ -138,7 +140,7 @@ Test the game with known inputs and time values before depending on the screen.
 | ID | Test | Expected result |
 | --- | --- | --- |
 | INT-01 | Move and fire with both players while music plays | Inputs, graphics, collisions, and audio work together |
-| INT-02 | Run a full 60-second match | Countdown follows elapsed time despite changing rendering load |
+| INT-02 | Run a full 30-second match | Countdown follows elapsed time despite changing rendering load |
 | INT-03 | Run at maximum projectile count with effects | Timing stays within the agreed budget, or missed targets are recorded |
 | INT-04 | Run at least ten consecutive matches | No unexpected reset, stuck input, or stale game state |
 | MEM-01 | Inspect the build output and map file | Static memory usage fits the budget |
@@ -153,7 +155,8 @@ Add a row after each recorded test run.
 
 | Date | Test ID | Commit | Status | Evidence or record |
 | --- | --- | --- | --- | --- |
-| — | — | — | Not run | — |
+| 2026-12-16 | Integrated production build and host regressions | `80cacf1` | Pass | [Validation](#integrated-game-validation) |
+| 2026-12-16 | Integrated board and timing checks | `80cacf1` | Not run | [Bench checklist](#integrated-game-validation) |
 
 Keep evidence under `docs/test-results/` when needed. Use filenames that include the test ID and date.
 
@@ -240,24 +243,16 @@ estimates. Check the linked map and stack headroom with the app and ISRs.
 
 ### Production and standalone builds
 
-- Open SpaceDuel24.X and Clean and Build after syncing. Check the three new
-  driver objects and renderer in the build log. The LCD includes the SPI
+- Open SpaceDuel24.X and Clean and Build after syncing. Check board, spi, st7796 and renderer in the build log. The LCD includes the SPI
   header relative to its source. No machine-specific include path is needed.
-- Only code/drivers/siqi_spi.c owns SPI1. The shared spi.c is empty at this
-  revision. Initialize Siqi_PinsInit, Siqi_SPI_Init, Siqi_ST7796_Init and
+- Only code/drivers/spi.c owns SPI1. Initialize Siqi_PinsInit, Siqi_SPI_Init, Siqi_ST7796_Init and
   Renderer_Init in order. Check Siqi_SPI_HasError after display operations.
   A timeout disables SPI1 and latches the fault. Report the fault to the app.
   To recover, reinitialize SPI, LCD and renderer and submit a complete scene
   from app state. Avoid an unbounded retry loop.
-- On this branch code/app/main.c, game.c and board/config_bits.c are empty.
-  The final link needs the application entry point. Integrate the game,
-  single Timer1 clock and configuration bits from the app work before board
-  validation. Record the XC16 log, memory report and any unresolved symbols.
-- Proposed exception to the local-only test rule for PR #10 only. Keep the
-  existing tests/display/main_display_test.c as a reproducible three-outcome
-  demo. It owns main, Timer1 and config bits. Use only in a separate local
-  project with the four display sources and include directories code/board,
-  code/drivers and code/display. Neither test file belongs in SpaceDuel24.X.
+- The original display-only review preceded integration. The game target now links `main.c`, `game.c`, `view.c` and `config_bits.c` with a single Timer1 service in `board.c`.
+
+- Standalone targets replace the game entry point. See [target source lists](interfaces.md#standalone-targets). They now use the shared board tick.
 
 ### Board comparison
 
@@ -269,3 +264,52 @@ free diagnostic pin and logic analyzer or an independent timer. Record
 median and worst frame times and missed 40 ms demo deadlines per mode.
 Reverse diagonally across a shot and a cloud. Check for trails, HUD damage
 and flicker in both HUD modes. Repeat for both wins and timeout.
+
+## Integrated game validation
+
+On 2026-12-16, revision `80cacf1` combined the game loop at `5f28482` with the updated display driver from `010ff0f`. The foreground callback may service input and advance the match during LCD transfers. Only the outer loop draws frames.
+
+### Display and audio update (2026-12-16)
+
+Revision `9ee8b23` includes the clockwise PEACE banner from `f7b7c55`. Revision `fbef4b5` merges `f82b5c2` and updates the demo, circuit and exports. The game retains its soft limiter and 100/100/50 mix.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| XC16 2.10 production build | Pass | The same toolchain and flags as below produced 18,699 bytes of program memory and 1,548 bytes of static data. Rebuilding after the audio merge produced an identical HEX. |
+| Result display | Pass | The old horizontal text check failed after rotation. The updated framebuffer test verified the centered 48 × 228 px banner, 12 px gaps and clear fireworks in three backgrounds with both HUD styles. Both win banners passed. |
+| Game and inputs | Pass | Eleven simulated rounds covered both winners, timeout, simultaneous elimination and timer rollover. The foreground test exercised all 16 shots and a held-button rematch. The maximum simulated poll gap was 5 ms. |
+| Audio | Pass | GCC checked the default gains, soft limiter and effect priorities. XC16 built the [standalone demo](../examples/audio/audio_demo.c) separately with warnings as errors. |
+| LTspice 26.0.2 | Pass | The 9.5 s averaged model produced 0.317 V RMS and 25.12 mW total across 4 Ω. Both [WAV files](audio/examples.md#examples-and-recordings) matched the regenerated files byte for byte. A separate 1.28 ms switching run gave 62.5 kHz. |
+
+The LM386 model approximates electrical behavior. Board timing, clipping, load current and acoustic output still require [bench checks](audio/integration.md#bench-checks).
+
+### Earlier host checks
+
+- GCC 9.5.0 with C99 and warnings as errors passed the eight-slot display regression,
+  game timing across wrap, energy, both winners, cancellation and boundaries.
+- A foreground harness used simulated time, ADC and LCD with `AUDIO_HOST_TEST`. Starting near tick 60000, the game reached PEACE and restarted after release and a second press. No shot carried over. Four P1 shots 500 ms apart produced a P1 win.
+
+### Production build and host regressions at `80cacf1`
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| XC16 production build | Pass | MPLAB X 6.35 makefile, XC16 2.10, PIC24F-GA-GB_DFP 1.11.479, `-O1`. A fresh build produced the ELF and HEX. The command line skipped missing IDE flag stamps. |
+| Link map | Pass | 18,738 bytes of program memory and 1,548 bytes of static data. One entry point, one Timer1 ISR and one Timer3 ISR. Runtime stack peak remains unmeasured. |
+| GCC 13.2.0 host tests | Pass | Joystick fire reset, mixer and eight-slot renderer in scrolling, solid and white modes. |
+| Local game harness | Pass | Eleven rounds covered clock rollover, timeout, wins, simultaneous elimination, shot rejection, clashes and reset. |
+| Local foreground harness | Pass | Simulated inputs and SPI exercised all 16 shots, result transitions and a rematch with held buttons. The SPI stub always succeeded. |
+
+### Library reuse checks
+
+- Matched all 63 declarations in the ten public headers to [API entries](api.md), including the host-only mixer hook.
+- Compiled and linked the [basic](audio/README.md#basic-example) and [advanced](audio/README.md#advanced-example) audio examples separately for the PIC24FJ64GA002 with XC16 2.10, `-O1` and warnings treated as errors. The advanced example calls all 11 target functions and all eight effect IDs.
+- Used the real mixer and a simulated millisecond clock to check a one-second tone, priority rejection and replacement, mute, resume, timer rollover and the final return to silence. These checks exercise sample timing and logic on the host.
+
+### Board checks
+
+On December 17, Jason Zhang reported all ten [628f40f functional checks](validation/README.md) passed. The stopwatch reading was approximately 30.38 s. The broader checklist below also includes simultaneous elimination and instrument measurements that these checks did not establish. Use the [wiring diagrams](resources.md#wiring-diagrams) and the production build.
+
+1. Center both sticks at startup. Verify each axis, independent fire, shot cancellation and sound during simultaneous input.
+2. Check both winners, timeout and simultaneous elimination. Release both buttons after the banner appears. Press both after one second and check that the new round starts without a carried shot.
+3. Measure the Timer1 tick, OC1 carrier on pin 16, worst Timer3 runtime and actual frame intervals under load. Check the peak stack depth.
+4. Check `Siqi_SPI_HasError()` if the screen stops updating. A timeout latches the fault. The application does not automatically reinitialize SPI or the display.
