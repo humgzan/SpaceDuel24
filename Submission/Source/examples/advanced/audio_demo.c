@@ -1,11 +1,15 @@
 /**
  * @file audio_demo.c
  * @brief Mix a looping track, test tones and all eight effects.
+ *
  * @author Justin Xu
  * @date 2026-12-18
  *
+ * Student ID: 6069582
  * EE 2361, Fall 2026, Final Project
+ *
  * OpenAI Codex assisted with the example and comments.
+ * Reference: Space Duel 24 audio library, playback and mixing API.
  */
 
 #include "../audio_example.h"
@@ -19,16 +23,16 @@
 /* The longest cue lasts 710 ms. Leave time for it to finish. */
 #define CUE_MS 750u
 
-/* Inspect the result on the board or read the exit status on a host. */
+/* Status codes for the board debugger and the host exit code. */
 enum { DEMO_OK, SETUP_FAILED, PLAYBACK_FAILED };
-volatile int demo_status;
+volatile int demo_status;  /* Final result retained until reset. */
 
 
 /* Space the cues apart. Only this standalone example waits between calls. */
 static void wait_for_cue(void)
 {
 #ifdef AUDIO_HOST_TEST
-    /* A host has no Timer3. Advance the same number of 80 us samples. */
+    /* A host has no Timer3. Count the 80 us samples left in this cue. */
     uint16_t samples = (uint16_t)(CUE_MS * 12500UL / 1000UL);
 
     while (samples > 0u) {
@@ -40,7 +44,8 @@ static void wait_for_cue(void)
 #endif
 }
 
-/* Play one effect and return true if the mixer accepted it. */
+/* Request the selected effect once. Return false on rejection.
+ * On success, wait one cue interval before returning true. */
 static bool play_cue(AudioEffect effect)
 {
     if (!audio_play_effect(effect)) {
@@ -59,7 +64,8 @@ static bool fire_both(void)
 }
 
 
-/* Return false if a slot, mute or playback check fails. */
+/* Exercise priority, mixing, mute and stop at the default levels.
+ * Return true if requests behave as expected and all voices finish idle. */
 static bool play_sequence(void)
 {
     audio_set_master_volume(100u);
@@ -108,12 +114,14 @@ static bool play_sequence(void)
         return false;
     }
 
+    /* The victory cue must finish with no looping track underneath. */
     audio_stop_music();
     return play_cue(AUDIO_VICTORY) && !audio_is_playing();
 }
 
 
-/* Run once. Report setup and playback failures separately. */
+/* Run once and store the result in demo_status.
+ * Return the status on a host. On the board, wait for reset. */
 int main(void)
 {
     if (!audio_example_init()) {

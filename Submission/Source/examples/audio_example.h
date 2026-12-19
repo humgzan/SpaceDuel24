@@ -1,10 +1,13 @@
 /**
  * @file audio_example.h
  * @brief Set up the PIC24FJ64GA002 for a standalone audio example.
+ *
  * @author Justin Xu
  * @date 2026-12-18
  *
+ * Student ID: 6069582
  * EE 2361, Fall 2026, Final Project
+ *
  * OpenAI Codex assisted with the example and comments.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */
@@ -14,6 +17,7 @@
 
 #include "../code/audio/audio.h"
 
+/* Instruction clock shared by the delay routines and audio timers. */
 #define EXAMPLE_FCY_HZ 16000000UL
 
 
@@ -26,12 +30,13 @@
 #pragma config FCKSM = CSDCMD, GCP = OFF, GWRP = OFF
 #pragma config FWDTEN = OFF, JTAGEN = OFF, ICS = PGx1, IOL1WAY = OFF
 
-#define PPS_LOCK_BIT  0x40u
-#define PPS_OC1_CODE    18u
+#define PPS_LOCK_BIT  0x40u  /* IOLOCK in the low byte of OSCCON. */
+#define PPS_OC1_CODE    18u  /* OC1 function code for the RP7 output. */
 #endif
 
 
-/* Return true when the output pin and mixer are ready for playback. */
+/* Set the clock and route OC1 before starting the mixer.
+ * Return false if routing or initialization fails. The host skips I/O. */
 static bool audio_example_init(void)
 {
 #ifndef AUDIO_HOST_TEST

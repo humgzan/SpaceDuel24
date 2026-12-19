@@ -2,9 +2,10 @@
  * @file audio.h
  * @brief Mix looping music and two sound effects on one PIC24 PWM output.
  *
- * @date 2026-12-18
  * @author Justin Xu
+ * @date 2026-12-18
  *
+ * Student ID: 6069582
  * EE 2361, Fall 2026, Final Project
  *
  * The team tested the hardware, selected the timers and tuned the levels.
@@ -48,7 +49,7 @@ typedef enum {
 
 
 /**
- * @brief Start the mixer with all voices idle and mute off.
+ * @brief Initialize the mixer with all voices idle and mute off.
  * @param[in] instruction_hz Actual instruction clock in Hz. Must be 16000000.
  * @return True on success. An unsupported clock returns false and leaves
  *         playback unchanged.

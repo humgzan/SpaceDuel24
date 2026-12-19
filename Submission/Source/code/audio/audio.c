@@ -2,9 +2,10 @@
  * @file audio.c
  * @brief Synthesize four voices and drive OC1 on the PIC24FJ64GA002.
  *
- * @date 2026-12-18
  * @author Justin Xu
+ * @date 2026-12-18
  *
+ * Student ID: 6069582
  * EE 2361, Fall 2026, Final Project
  *
  * The team tested the hardware, selected the timers and tuned the levels.
@@ -200,9 +201,9 @@ static const Segment start[] = {
 
 /* Table order matches AudioEffect. Larger priorities win a busy slot. */
 static const struct {
-    const Segment *seq;
-    uint8_t size;
-    uint8_t priority;
+    const Segment *seq;  /* First segment of this effect. */
+    uint8_t size;        /* Number of segments to play. */
+    uint8_t priority;    /* Replacement priority, 1 through 4. */
 } effects[] = {
     { shot1,     COUNT(shot1),     1 },
     { shot2,     COUNT(shot2),     1 },
@@ -215,8 +216,10 @@ static const struct {
 };
 
 
-/* Each slot keeps its tone alive after audio_play_tone() returns. */
+/* Timer3 advances the melody, two effect slots and bass independently. */
 static Voice voice[VOICES];
+
+/* Each slot keeps its tone alive after audio_play_tone() returns. */
 static Segment tones[EFFECT_B - EFFECT_A + 1];
 
 /* User levels are percentages. The mixer uses precomputed Q7 gains. */
@@ -225,17 +228,19 @@ static uint8_t music = AUDIO_DEFAULT_MUSIC_VOLUME;
 static uint8_t sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
 static uint8_t music_gain;
 static uint8_t effect_gain;
+
+/* Muting preserves playback. Initialization enables new requests. */
 static bool muted;
 static bool initialized;
 
 
-/* Mask only Timer3. Return its previous enable bit for unlock(). */
+/* Mask Timer3. Return its enable bit for unlock(), or zero on a host. */
 static uint16_t lock(void)
 {
 #ifdef AUDIO_HOST_TEST
     return 0;
 #else
-    uint16_t enabled = IEC0bits.T3IE;
+    uint16_t enabled = IEC0bits.T3IE;  /* Timer3 state on entry. */
 
     /* Keep shared state accesses inside the interrupt mask. */
     IEC0bits.T3IE = 0;
@@ -266,9 +271,10 @@ static void update_gains(void)
 }
 
 
-/* Start the selected segment at phase zero. Keep the voice's noise state. */
+/* Load the current segment into the voice. Reset phase but preserve noise. */
 static void load_segment(Voice *channel)
 {
+    /* The selected segment holds the initial pitch, gain and duration. */
     const Segment *segment = &channel->seq[channel->index];
 
     channel->phase = 0;
@@ -299,7 +305,7 @@ static void begin(Voice *channel, const Segment *seq, uint8_t size,
 }
 
 
-/* Return a signed waveform sample and advance the phase by one step. */
+/* Advance the voice by one phase step and return a signed waveform sample. */
 VOICE_INLINE int16_t waveform(Voice *channel)
 {
     uint16_t phase = channel->phase;  /* Phase before the possible wrap. */
@@ -328,7 +334,7 @@ VOICE_INLINE int16_t waveform(Voice *channel)
     case TRIANGLE:
     default: {
         /* Fold a 9-bit ramp about its midpoint, then center it at zero. */
-        uint16_t ramp = phase >> TRIANGLE_INDEX_SHIFT;
+        uint16_t ramp = phase >> TRIANGLE_INDEX_SHIFT;  /* Range 0 to 511. */
 
         raw = (int16_t)(ramp < TRIANGLE_HALF ? ramp : TRIANGLE_LAST - ramp)
             - TRIANGLE_CENTER;
@@ -339,11 +345,11 @@ VOICE_INLINE int16_t waveform(Voice *channel)
     return raw;
 }
 
-/* Change pitch and amplitude once per control interval (1.28 ms). */
+/* Update this voice every 16 samples (1.28 ms) for pitch sweep and decay. */
 VOICE_INLINE void update_pitch_and_gain(Voice *channel)
 {
     if (channel->sweep != 0) {
-        /* Use a signed sum so a downward sweep cannot wrap to a high pitch. */
+        /* Keep the next phase step signed until it is clamped. */
         int32_t step = (int32_t)channel->step + channel->sweep;
 
         if (step < STEP(SWEEP_MIN_HZ)) {
@@ -362,7 +368,8 @@ VOICE_INLINE void update_pitch_and_gain(Voice *channel)
     }
 }
 
-/* Return one signed sample. An idle voice contributes zero to the mix. */
+/* Advance the voice by one sample and return its signed contribution.
+ * An idle voice returns zero without changing state. */
 static int16_t oscillator(Voice *channel)
 {
     int16_t raw;         /* Current signed waveform sample. */
@@ -385,6 +392,7 @@ static int16_t oscillator(Voice *channel)
     raw = (int16_t)((raw * (int16_t)amplitude) / ENVELOPE_SCALE);
     ++channel->elapsed;
 
+    /* Pitch and gain change less often than the waveform. */
     if ((channel->elapsed & (CONTROL_SAMPLES - 1u)) == 0u) {
         update_pitch_and_gain(channel);
     }
@@ -411,7 +419,7 @@ static int16_t oscillator(Voice *channel)
 /* Current music gain in Q7 units, independent of the user's volume. */
 static int16_t music_trim = MUSIC_SOLO_Q7;
 
-/* Return a signed sample with smooth compression above 100 counts.
+/* Limit the signed mix to the PWM range. Compress peaks above 100 counts.
  * For excess d, add 27*d/(27+d) to the threshold. Apply the sign last. */
 static int16_t limit_peak(int16_t value)
 {
@@ -433,19 +441,19 @@ static int16_t limit_peak(int16_t value)
     return value < 0 ? -output : output;
 }
 
-/* Return one unsigned duty code for the next five PWM periods. */
+/* Mix four voices into one 8-bit duty code for the next five PWM periods. */
 static uint8_t sample(void)
 {
-    /* Check both slots before the last sample can release either one. */
+    /* Select the target music gain in Q7 before either effect can end. */
     int16_t target = (effect_gain && (voice[EFFECT_A].active ||
                                       voice[EFFECT_B].active))
                    ? MUSIC_UNDER_FX_Q7 : MUSIC_SOLO_Q7;
 
-    /* Each voice supplies one signed sample, even while muted. */
-    int16_t melody = oscillator(&voice[MELODY]);
-    int16_t effect_a = oscillator(&voice[EFFECT_A]);
-    int16_t effect_b = oscillator(&voice[EFFECT_B]);
-    int16_t bass_sample = oscillator(&voice[BASS]);
+    /* Advance all voices before checking mute to preserve playback time. */
+    int16_t melody = oscillator(&voice[MELODY]);      /* Lead before gain. */
+    int16_t effect_a = oscillator(&voice[EFFECT_A]);  /* Slot A before gain. */
+    int16_t effect_b = oscillator(&voice[EFFECT_B]);  /* Slot B before gain. */
+    int16_t bass_sample = oscillator(&voice[BASS]);   /* Bass before gain. */
     int16_t music_sample;  /* Music after user gain, before automatic trim. */
     int16_t mix;           /* Signed sum before peak limiting. */
 
@@ -473,7 +481,8 @@ static uint8_t sample(void)
 
 
 #ifndef AUDIO_HOST_TEST
-/* Timer3 fires every 80 us. auto_psv gives the ISR access to score data. */
+/* Write the next OC1 duty code every 80 us.
+ * auto_psv lets the Timer3 interrupt read the score from program memory. */
 void __attribute__((interrupt, auto_psv)) _T3Interrupt(void)
 {
     /* Clear early so a second tick remains pending if mixing runs late. */
@@ -483,7 +492,7 @@ void __attribute__((interrupt, auto_psv)) _T3Interrupt(void)
     __asm__ volatile ("" ::: "memory");
 }
 #else
-/* Let a host test advance the same mixer without a hardware timer. */
+/* Advance one 80 us interval and return the duty code for a host test. */
 uint8_t audio_test_sample(void)
 {
     return sample();
@@ -491,7 +500,8 @@ uint8_t audio_test_sample(void)
 #endif
 
 
-/* Reject an unsupported clock before stopping any active playback. */
+/* Start PWM and sampling at a 16 MHz instruction clock and return true.
+ * Return false without changing playback for any other frequency. */
 bool audio_init(uint32_t instruction_hz)
 {
     if (instruction_hz != INSTRUCTION_HZ) {
@@ -547,7 +557,7 @@ bool audio_init(uint32_t instruction_hz)
 /* Stop all voices in one update. Keep user levels and mute unchanged. */
 void audio_reset(void)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
 
     memset(voice, 0, sizeof voice);
     music_trim = MUSIC_SOLO_Q7;
@@ -574,7 +584,7 @@ void audio_start_music(AudioTrack track)
 /* Release both music voices while any active effects finish. */
 void audio_stop_music(void)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
 
     voice[MELODY].active = 0;
     voice[BASS].active = 0;
@@ -643,7 +653,7 @@ bool audio_play_tone(uint16_t hz, uint16_t duration_ms)
     saved_irq = lock();
     slot = choose_slot(TONE_PRIORITY);
     if (slot >= 0) {
-        /* The interrupt needs a valid segment after this call returns. */
+        /* Keep the note in its slot so Timer3 can read it after return. */
         Segment *stored = &tones[slot - EFFECT_A];
 
         *stored = tone;
@@ -664,7 +674,7 @@ static uint8_t clamp_volume(uint8_t percent)
 /* Apply the master percentage to both groups on the same sample. */
 void audio_set_master_volume(uint8_t percent)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
 
     master = clamp_volume(percent);
     update_gains();
@@ -675,7 +685,7 @@ void audio_set_master_volume(uint8_t percent)
 /* Change the music percentage without moving the playback position. */
 void audio_set_music_volume(uint8_t percent)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
 
     music = clamp_volume(percent);
     update_gains();
@@ -686,7 +696,7 @@ void audio_set_music_volume(uint8_t percent)
 /* Apply the effect percentage to both slots, including diagnostic tones. */
 void audio_set_effect_volume(uint8_t percent)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
 
     sfx = clamp_volume(percent);
     update_gains();
@@ -697,17 +707,19 @@ void audio_set_effect_volume(uint8_t percent)
 /* When mute is true, the mixer advances voices but emits the midpoint. */
 void audio_set_mute(bool mute)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
 
     muted = mute;
 
     unlock(saved_irq);
 }
 
-/* Return a single-tick snapshot. Muted or silent voices still count. */
+/* Return true if any voice is active, including rests and muted voices. */
 bool audio_is_playing(void)
 {
-    uint16_t saved_irq = lock();
+    uint16_t saved_irq = lock();  /* Timer3 enable bit before the update. */
+
+    /* Capture all four activity flags before Timer3 can release a voice. */
     bool playing = voice[MELODY].active || voice[EFFECT_A].active
                 || voice[EFFECT_B].active || voice[BASS].active;
 
