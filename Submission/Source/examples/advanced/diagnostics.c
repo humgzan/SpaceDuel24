@@ -2,11 +2,11 @@
  * @file diagnostics.c
  * @brief Exercise the display bus, calibration and drawing primitives.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang (peripheral diagnostics)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Shared board setup: Space Duel 24 team.
+ *
  * OpenAI Codex assisted with this example and its documentation.
  * Reference: Space Duel 24 game, board, input, display and audio APIs.
  */

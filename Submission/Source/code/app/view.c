@@ -2,11 +2,11 @@
  * @file view.c
  * @brief Capture stable frames and schedule effects during LCD transfers.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang (game logic), Justin Xu (initial integration)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Game logic: Jason Zhang. Initial integration: Justin Xu.
+ *
  * OpenAI Codex assisted with integration, formatting and comments.
  * Reference: Space Duel 24 game, board, input, display and audio APIs.
  */

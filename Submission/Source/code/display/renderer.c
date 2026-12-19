@@ -2,11 +2,11 @@
  * @file renderer.c
  * @brief Update the playfield, status bars and result animations.
  *
- * @author Space Duel 24 team
+ * @author Siqi Chen
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Display: Siqi Chen.
+ *
  * OpenAI Codex assisted with integration, formatting and comments.
  * Reference: Sitronix ST7796S controller data sheet.
  */

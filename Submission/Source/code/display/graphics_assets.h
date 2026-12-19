@@ -2,11 +2,11 @@
  * @file graphics_assets.h
  * @brief Store ship pixels, palette values and result glyphs.
  *
- * @author Space Duel 24 team
+ * @author Siqi Chen (display asset integration)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Display: Siqi Chen.
+ *
  * OpenAI Codex assisted with the comments and source formatting.
  * Reference: Sitronix ST7796S controller data sheet.
  */

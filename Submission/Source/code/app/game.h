@@ -2,11 +2,11 @@
  * @file game.h
  * @brief Define match state, player commands and combat rules.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Game logic: Jason Zhang.
+ *
  * OpenAI Codex assisted with implementation and documentation.
  * Reference: Space Duel 24 game rules and two-player display layout.
  */

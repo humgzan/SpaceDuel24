@@ -2,11 +2,11 @@
  * @file joystick.c
  * @brief Map dual joystick inputs and queue debounced fire events.
  *
- * @author Space Duel 24 team
+ * @author Puze Han
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Controller input: Puze Han.
+ *
  * OpenAI Codex assisted with implementation and documentation.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */

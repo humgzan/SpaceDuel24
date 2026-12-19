@@ -2,11 +2,11 @@
  * @file joystick_check.c
  * @brief Inspect both joystick positions and switch events in Watch.
  *
- * @author Space Duel 24 team
+ * @author Puze Han
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Controller input: Puze Han.
+ *
  * OpenAI Codex assisted with this example and its documentation.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */

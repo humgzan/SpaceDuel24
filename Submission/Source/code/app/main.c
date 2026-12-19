@@ -2,11 +2,11 @@
  * @file main.c
  * @brief Poll controls and coordinate the game, audio and display.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang (game logic), Justin Xu (initial integration)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Game logic: Jason Zhang. Initial integration: Justin Xu.
+ *
  * OpenAI Codex assisted with implementation and documentation.
  * Reference: Space Duel 24 game, board, input, display and audio APIs.
  */

@@ -2,11 +2,11 @@
  * @file config_bits.c
  * @brief Select the clock, programming pair and PPS lock policy.
  *
- * @author Space Duel 24 team
+ * @author Justin Xu
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Shared board setup: Space Duel 24 team.
+ *
  * OpenAI Codex assisted with integration, formatting and comments.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */

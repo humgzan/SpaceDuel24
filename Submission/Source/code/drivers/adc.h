@@ -2,11 +2,11 @@
  * @file adc.h
  * @brief Declare the foreground ADC1 interface for the joystick axes.
  *
- * @author Space Duel 24 team
+ * @author Puze Han
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Controller input: Puze Han.
+ *
  * OpenAI Codex assisted with implementation and documentation.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */

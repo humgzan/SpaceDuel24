@@ -2,11 +2,11 @@
  * @file game.c
  * @brief Resolve movement, firing and collisions for a 30 s round.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Game logic: Jason Zhang.
+ *
  * OpenAI Codex assisted with implementation and documentation.
  * Reference: Space Duel 24 game rules and two-player display layout.
  */

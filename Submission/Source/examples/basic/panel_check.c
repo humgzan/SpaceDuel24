@@ -2,11 +2,11 @@
  * @file panel_check.c
  * @brief Draw one centered red square on a white display.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang (panel example)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Display: Siqi Chen.
+ * Display driver: Siqi Chen.
  * OpenAI Codex assisted with this example and its documentation.
  * Reference: Sitronix ST7796S controller data sheet.
  */

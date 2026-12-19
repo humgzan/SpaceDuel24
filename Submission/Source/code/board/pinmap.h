@@ -2,11 +2,11 @@
  * @file pinmap.h
  * @brief Map the 28-pin PIC24 package to the controls, TFT and PWM.
  *
- * @author Space Duel 24 team
+ * @author Puze Han (inputs), Siqi Chen (display)
+ * @author Justin Xu (audio), Jason Zhang (board integration)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Shared board setup: Space Duel 24 team.
  * OpenAI Codex assisted with integration, formatting and comments.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */

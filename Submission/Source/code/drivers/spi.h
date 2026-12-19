@@ -2,11 +2,11 @@
  * @file spi.h
  * @brief Declare synchronous SPI1 transfers and error reporting.
  *
- * @author Space Duel 24 team
+ * @author Siqi Chen
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Display: Siqi Chen.
+ *
  * OpenAI Codex assisted with integration, formatting and comments.
  * Reference: Microchip PIC24FJ64GA002 data sheet, DS39881E.
  */

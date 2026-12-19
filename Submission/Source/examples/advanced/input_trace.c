@@ -2,11 +2,11 @@
  * @file input_trace.c
  * @brief Replay joystick movement and switch bounce without hardware.
  *
- * @author Space Duel 24 team
+ * @author Jason Zhang (input replay example)
  * @date 2026-12-19
  *
  * EE 2361, Fall 2026, Final Project
- * Controller input: Puze Han.
+ * Joystick library: Puze Han.
  * OpenAI Codex assisted with this example and its documentation.
  * Reference: Space Duel 24 game, board, input, display and audio APIs.
  */
