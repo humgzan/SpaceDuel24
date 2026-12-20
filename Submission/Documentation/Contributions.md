@@ -8,17 +8,19 @@ The proposal compared two common game designs. In [two-player Arduino Pong](http
 
 ## Game and integration — Jason Zhang
 
-Zhang designed the match rules for movement, firing, damage and the countdown. He tested the assembled game and supplied the parts list, photographs, timing observations and demo recording. The [test report](Appendices/Validation.pdf) distinguishes board observations from software checks.
+Zhang created the team repository and set up the initial MPLAB X project and source tree. He documented how the application, board support, peripheral drivers, display, input and audio modules would divide the work. This gave teammates a common structure for developing their modules in parallel.
+
+Zhang designed the movement, firing, damage and timing rules. Xu built the first integrated version. Zhang tested the assembled system and supplied the parts list, photographs and demo recording. He measured one 30-second round at approximately 30.38 seconds by hand. The [validation report](Appendices/Validation.pdf) separates hardware observations from software checks.
 
 ### Independently written code
 
-Zhang has yet to confirm which parts of the game loop, match rules and view code were independently written.
+Zhang wrote the original gameplay constants, configuration macros and data structures in [game.h](../Source/code/app/game.h). He wrote the first versions of game initialization, firing, energy management, collision detection, health updates and win and draw conditions in [game.c](../Source/code/app/game.c). He also wrote the initial application loop in [main.c](../Source/code/app/main.c).
 
 ### AI-assisted implementation and revisions
 
-OpenAI Codex helped implement [projectile pools, collisions, energy and timeouts](../Source/code/app/game.c). Each shot checks every pixel along its path so it cannot skip a target between steps. The countdown uses elapsed time even when a frame is slow.
+OpenAI Codex revised Zhang's initial loop and game routines, including projectile slot reuse, energy recovery, collision handling and match outcomes. The revised collision code checks shots at launch and after each pixel of movement.
 
-Codex also helped integrate input polling, [frame snapshots](../Source/code/app/view.c) and the LCD service callback. It assisted with diagnostic examples and the validation report.
+Based on Zhang's specifications, Codex helped implement movement and screen boundaries, Timer1-based timing, input polling and library integration. It also helped implement [rendering snapshots](../Source/code/app/view.c) and the LCD service callback, debug the application and prepare examples, documentation, validation records and presentation materials.
 
 ## Display — Siqi Chen
 
