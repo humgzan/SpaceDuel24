@@ -30,15 +30,18 @@ A 320 × 480 RGB565 frame requires 300 KiB, while the PIC24 has 8 KiB of RAM. Fo
 
 ### Independently written code
 
-Chen specified the screen layout, four-heart health display and orientation of the results for players seated opposite each other. He integrated the ship and lettering bitmaps from [graphics_assets.h](../Source/code/display/graphics_assets.h). The available records do not establish which routines Chen wrote without AI assistance or the original sources of the initialization sequence, fonts and ship artwork.
+Chen manually ported the ST7796S initialization sequence and basic drawing operations to the PIC24FJ64GA002 using the module manual and vendor examples. He adapted the command and data transfers to the PIC24 SPI1 peripheral. The [panel driver](../Source/code/display/st7796.c) uses these transfers to select a rectangular display window and stream RGB565 pixels.
+
+Chen wrote the initial display logic beyond these adapted routines. He defined the screen layout, four-heart health display and orientation of the results for players seated opposite each other.
 
 ### AI-assisted implementation and revisions
 
-ChatGPT helped Chen implement and revise the renderer, including projectile cleanup, scrolling clouds and the 90° rotation and spacing of the centered `PEACE` message. OpenAI Codex helped move TFT pin assignments into the shared board layer, integrate the LCD service callback, review display behavior and revise comments and documentation.
+Chen used AI to generate the remaining game graphics and integrated the bitmap data into the display code, including [graphics_assets.h](../Source/code/display/graphics_assets.h). ChatGPT helped implement and revise the renderer, including projectile cleanup, scrolling clouds and the 90° rotation and spacing of the centered `PEACE` message. OpenAI Codex helped move TFT pin assignments into the shared board layer, integrate the LCD service callback, review display behavior and revise comments and documentation.
 
 **Display references**
 
 - Chen used the [4.0-inch SPI Module MSP4020/MSP4021 User Manual](https://www.lcdwiki.com/res/MSP4021/4.0inch_SPI_Module_MSP4020%26MSP4021_User_Manual_EN.pdf) for the module interface and wiring.
+- The [4.0-inch SPI Module Package](https://www.lcdwiki.com/4.0inch_SPI_Module_ST7796#Program_Download) provided vendor examples for panel initialization and basic drawing operations.
 - The [Sitronix ST7796S data sheet](https://www.lcdwiki.com/res/MSP4021/ST7796S-Sitronix.pdf) documents the controller commands and RGB565 pixel format.
 
 ## Joysticks and ADC — Puze Han
