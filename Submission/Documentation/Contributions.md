@@ -24,15 +24,22 @@ Based on Zhang's specifications, Codex helped implement movement and screen boun
 
 ## Display — Siqi Chen
 
-Chen developed the [display subsystem](Display.md) and adjusted the orientation and spacing of the draw message. The renderer compares two 48-pixel strips and sends only changed runs of pixels. This avoids storing a 300 KiB frame in 8 KiB of RAM.
+Chen developed the [display subsystem](Display.md), including the TFT [pin assignments](../Source/code/board/pinmap.h), [SPI1 driver](../Source/code/drivers/spi.c), [ST7796S panel driver](../Source/code/display/st7796.c) and [renderer](../Source/code/display/renderer.c). The application supplies a snapshot of both players and their shots. The renderer uses that snapshot to update the ships, shots, scrolling clouds, health indicators and effects.
+
+A 320 × 480 RGB565 frame requires 300 KiB, while the PIC24 has 8 KiB of RAM. For each affected region, `commit_scene()` compares the old and new images in two 48-pixel buffers that together use 192 bytes. It skips unchanged pixels and sends adjacent changes of the same color in one rectangular write. This restores clouds and shots uncovered by a moving ship without clearing the screen.
 
 ### Independently written code
 
-Chen has yet to confirm which parts of the panel driver and renderer were independently written. The sources of the panel initialization sequence, fonts and sprites also need confirmation.
+Chen specified the screen layout, four-heart health display and orientation of the results for players seated opposite each other. He integrated the ship and lettering bitmaps from [graphics_assets.h](../Source/code/display/graphics_assets.h). The available records do not establish which routines Chen wrote without AI assistance or the original sources of the initialization sequence, fonts and ship artwork.
 
 ### AI-assisted implementation and revisions
 
-OpenAI Codex helped move TFT pin assignments into the shared board layer and integrate the LCD service callback. It also helped review display behavior and revise comments. The [ST7796S data sheet](https://www.lcdwiki.com/res/MSP4021/ST7796S-Sitronix.pdf) documents the controller commands and pixel format.
+ChatGPT helped Chen implement and revise the renderer, including projectile cleanup, scrolling clouds and the 90° rotation and spacing of the centered `PEACE` message. OpenAI Codex helped move TFT pin assignments into the shared board layer, integrate the LCD service callback, review display behavior and revise comments and documentation.
+
+**Display references**
+
+- Chen used the [4.0-inch SPI Module MSP4020/MSP4021 User Manual](https://www.lcdwiki.com/res/MSP4021/4.0inch_SPI_Module_MSP4020%26MSP4021_User_Manual_EN.pdf) for the module interface and wiring.
+- The [Sitronix ST7796S data sheet](https://www.lcdwiki.com/res/MSP4021/ST7796S-Sitronix.pdf) documents the controller commands and RGB565 pixel format.
 
 ## Joysticks and ADC — Puze Han
 
