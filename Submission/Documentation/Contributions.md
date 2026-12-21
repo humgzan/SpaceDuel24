@@ -50,11 +50,11 @@ Han specified the input hardware and supplied measurements of the minimum, cente
 
 ### Independently written code
 
-Han has yet to confirm whether any input routines were independently written.
+Han independently wrote the initial joystick demo. His code read the joystick axes, averaged samples to establish the center of each axis and applied a dead zone to prevent drift when the sticks were at rest.
 
 ### AI-assisted implementation and revisions
 
-OpenAI Codex helped implement the [ADC driver](../Source/code/drivers/adc.c), [board input adapter](../Source/code/board/board.c), [joystick processing](../Source/code/joystick/joystick.c) and tests. The driver scales each side of center separately and filters switch bounce. Each player has a separate queue for short presses between game steps.
+OpenAI Codex wrote most of the button debouncing logic. It also helped Han turn the demo into a reusable library by organizing the code into functions, managing each player’s input data, handling errors and connecting the library to the game. Codex assisted with final debugging, code refinement and edge cases. Its contributions included work on the [ADC driver](../Source/code/drivers/adc.c), [board input adapter](../Source/code/board/board.c), [joystick processing](../Source/code/joystick/joystick.c) and tests. The joystick library scales each side of center separately. Each player has a separate queue for short presses between game steps.
 
 ## Audio — Justin Xu
 
