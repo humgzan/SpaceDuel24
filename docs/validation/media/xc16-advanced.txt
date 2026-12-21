@@ -1,0 +1,57 @@
+PIC24FJ64GA002 - 12/17/2026 Thu 20:46:40.71
+Checking compiler startup before reading project files.
+elf-gcc.exe (Microchip Technology) 4.5.1 (XC16, Microchip v2.10)  (A) Build date: Mar 27 2023
+Part support version: 2.10 (A)
+__XC16_VERSION__ == 2010
+Copyright (C) 2010 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+Building diagnostics
+
+
+xc16-ld 2.10 (z)
+
+Default Code Model: Small
+Default Data Model: Large
+Default Scalar Model: Small
+
+"program" Memory  [Origin = 0x200, Length = 0xa9fc]
+
+section                    address   length (PC units)   length (bytes) (dec)
+-------                    -------   -----------------   --------------------
+.text                        0x200               0x1e8           0x2dc  (732)
+.const                       0x3e8               0x8bc           0xd1a  (3354)
+.text                        0xca4              0x290e          0x3d95  (15765)
+.dinit                      0x35b2                0x2c            0x42  (66)
+.init.delay32               0x35de                0x1c            0x2a  (42)
+
+                 Total "program" memory used (bytes):         0x4df7  (19959) 30%
+
+
+"data" Memory  [Origin = 0x800, Length = 0x2000]
+
+section                    address      alignment gaps    total length  (dec)
+-------                    -------      --------------    -------------------
+.nbss                        0x800                   0            0x10  (16)
+.bss                         0x810                   0           0x3fa  (1018)
+
+                 Total "data" memory used (bytes):          0x40a  (1034) 12%
+
+
+Dynamic Memory Usage
+
+region                     address                      maximum length  (dec)
+------                     -------                      ---------------------
+heap                             0                                   0  (0)
+stack                        0xc0a                              0x1bf6  (7158)
+
+                 Maximum dynamic memory (bytes):         0x1bf6  (7158)
+
+Info: Project is using a large data memory model when small data memory model is sufficient.
+
+
+Info: Loading file: C:/Program Files/Microchip/MPLABX/v6.35/packs/Microchip/PIC24F-GA-GB_DFP/1.11.479/xc16/bin/../support/PIC24F/gld\\p24FJ64GA002.gld
+PASS XC16 link diagnostics
+
+Source revision 6388b9d
+SHA-256 77ebc9a1c3838c2476c3aac51493b6c1d39c1d9a44644c5c662d57b293e633ed  diagnostics.elf

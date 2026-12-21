@@ -1,0 +1,222 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+\usepackage{setspace}
+\singlespacing
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{microtype,xcolor,listings,tabularx}
+\usepackage[hidelinks,bookmarksopen=true,bookmarksopenlevel=1]{hyperref}
+\hypersetup{pdftitle={SpaceDuel24: Build and Hardware Validation},pdfauthor={SpaceDuel24 Team}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\newcommand{\note}[1]{\par\smallskip #1\par}
+\newcommand{\code}[1]{{\small\texttt{\detokenize{#1}}}}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+\definecolor{basic}{rgb}{0,0,255}
+
+\lstdefinestyle{customstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize\color{black},
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4
+}
+\lstset{style=customstyle,language=C,xleftmargin=1.6em}
+
+
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{15pt}
+\lhead{\textbf{EE 2361 Final Project: SpaceDuel24}}
+\rhead{Fall 2026}
+\cfoot{\thepage}
+\title{
+    \vspace{-1.5cm}
+    \textbf{EE 2361: Introduction to Microcontrollers}\\[0.3cm]
+    \Large Final Project: SpaceDuel24\\[0.2cm]
+    \large Build and Hardware Validation
+}
+\author{SpaceDuel24 Team}
+\date{December 17, 2026}
+\begin{document}
+\maketitle
+\begingroup
+\setlength{\parskip}{0pt}
+
+\tableofcontents
+\endgroup
+\clearpage
+\section{Build and board validation}
+{\itshape 17 December 2026 \quad / \quad Production configuration\par}
+\subsection{Evidence for the tested revision}
+Two local project directories at \code{628f40f} contained ELF, HEX, MAP and memory summary files. The tracked production sources matched the baseline in both. The HEX images were byte-identical. Each contained 1,894 valid Intel HEX records including the end-of-file record.
+
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Item & Recorded value\\\midrule
+Target & PIC24FJ64GA002, MPLAB Snap\\
+Build tools & MPLAB X 6.35, XC16 2.10, PIC24F-GA-GB DFP 1.11.479\\
+Image & \code{SpaceDuel24.X.production.hex}, 76,350 bytes on disk\\
+SHA-256 & \code{e6a108f12b6842438516be70297297cb}\newline\code{2f2ca03c3f5f9e7af690b3832d9718db}\\\bottomrule
+\end{tabularx}}
+
+\subsection{Memory usage}
+{\small\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule Region & Used (B) & Available (B) & Free (B) & Used\\\midrule
+Program & 18,642 & 65,274 & 46,632 & 28.56\%\\
+Static data & 1,516 & 8,192 & 6,676 & 18.51\%\\\bottomrule
+\end{tabularx}}
+The values come from \code{memoryfile.xml}. The linker map reserves the remaining data space for the stack. No runtime stack high-water mark was measured. The HEX file includes text encoding and addressing overhead.
+
+\subsection{Results and limits}
+\textbf{Board tests.} Jason Zhang reported that all ten checks passed on the assembled system. The MPLAB log records a successful production build and three completed programming and verification operations. Section~\ref{sheet} gives the observations. The team did not independently read back and hash the device contents.
+
+\textbf{Software tests.} The 14 host cases covered game rules, audio and display behavior across six display configurations. All passed, as did the supplemental input trace. The standalone diagnostic also linked with XC16 (Section~\ref{advanced}).
+
+The build figures describe the team's MPLAB output. To check a local copy, run \code{python docs/validation/check_build.py} in the built project. This checks files without accessing the board.
+
+\newpage
+\section{Hardware test results}\label{sheet}
+Jason Zhang tested the assembled PIC24 system on December 17, 2026 using firmware \code{628f40f}. Table~\ref{tests} records his observations. The photographs and recording illustrate selected checks.
+\captionof{table}{Two-player functional tests on the production build.}\label{tests}
+{\renewcommand{\arraystretch}{1.27}\small
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule ID & Action and observed response & Result\\\midrule
+00 & After programming, the board entered two-player gameplay. & Pass\\
+01 & On power-up, the ships appeared and music began once the sticks were centered. Neither ship drifted at rest. & Pass\\
+02 & With both players moving, P1 stayed in the lower half and P2 stayed in the upper half at the travel limits. & Pass\\
+03 & Holding a joystick down fired once. Repeated taps fired additional shots as energy allowed. The energy indicators fell and recovered. & Pass\\
+04 & Opposing shots met and disappeared in a spark. Neither left a visible trail or continued to hit a ship. & Pass\\
+05 & Four unblocked P1 hits defeated P2. P1 saw WIN and P2 saw LOSE. & Pass\\
+06 & Four unblocked P2 hits reversed the outcome. The result labels were readable from the two seats. & Pass\\
+07 & With both players alive, the display changed to PEACE after approximately 30.38 seconds by hand timing. & Pass\\
+08 & Depressing both joystick shafts on the result screen restarted play with full health, energy and time. No shot carried into the next round. & Pass\\
+09 & During simultaneous movement and firing, the display continued updating and both music and effects remained audible. & Pass\\
+\bottomrule
+\end{tabularx}}
+\subsection{Timing and restart behavior}
+The stopwatch reading exceeded the 30.00~s target by about 0.38~s, or 1.27\%. A single hand-timed round includes operator reaction time and the delay until the result becomes visible. It cannot establish Timer1 accuracy.
+
+The firmware waits for both controllers to finish calibration. On the result screen it first checks that both switches have been released together. It then accepts a restart when both are held and the result has been visible for at least one second. The presses can occur at different times.
+
+\newpage
+\section{Photographic evidence}
+\subsection{Two-player operation}
+\begin{center}
+\includegraphics[width=.83\linewidth,height=.325\textheight,keepaspectratio]{../../../Submission/Documentation/Photos/Multiplayer-Test.jpg}
+\captionof{figure}{Two players operating the joystick modules on the assembled prototype during the joint input test.}
+\medskip
+\includegraphics[width=.83\linewidth,height=.325\textheight,keepaspectratio]{../../../Submission/Documentation/Photos/Active-Gameplay.jpg}
+\captionof{figure}{Active round on the TFT. Each player has a separate ship and status indicators. The two players share the same countdown.}
+\end{center}
+\newpage
+\subsection{Outcomes from the two seats}
+\begin{figure}[h!]
+\centering
+\begin{subfigure}{.46\linewidth}\centering
+\includegraphics[angle=90,width=\linewidth,height=.36\textheight,keepaspectratio]{../../../Submission/Documentation/Photos/Player-1-Victory.jpg}
+\caption{P1 wins (test 05).}
+\end{subfigure}\hfill
+\begin{subfigure}{.46\linewidth}\centering
+\includegraphics[angle=90,width=\linewidth,height=.36\textheight,keepaspectratio]{../../../Submission/Documentation/Photos/Player-2-Victory.jpg}
+\caption{P2 wins (test 06).}
+\end{subfigure}
+\caption{The winning and losing messages exchange halves when the other player wins. P1 sits at the bottom of each view.}
+\end{figure}
+\begin{center}
+\includegraphics[width=.71\linewidth,height=.295\textheight,keepaspectratio]{../../../Submission/Documentation/Photos/Timeout-Result.jpg}
+\captionof{figure}{Both players survived the timed round. The shared PEACE message spans the center of the screen (test 07).}
+\end{center}
+\clearpage
+\section{Build and demonstration records}
+\subsection{Programming the target}
+\begin{center}
+\includegraphics[width=\linewidth]{../media/build.png}
+\captionof{figure}{MPLAB X session for the integrated project. The lines below come from the accompanying text log.}
+\end{center}
+{\small\begin{verbatim}
+BUILD SUCCESSFUL (total time: 862ms)
+Connecting to MPLAB Snap
+Target device PIC24FJ64GA002 found.
+Programming/Verify complete
+\end{verbatim}}
+\subsection{Recording index}
+\captionof{table}{Approximate positions in the team's separate recording, \code{demo.mp4}.}
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Time (min:s) & Visible evidence\\\midrule
+00:10 & Both joystick modules and the active game are visible.\\
+00:15--00:36 & The display shows play in progress across several countdown values.\\
+00:41 & The result screen shows PEACE.\\
+00:46 & The ships are visible again in a new round.\\\bottomrule
+\end{tabularx}}
+The index identifies sample frames. The stopwatch reading in test 07 came from the tester independently of these timestamps.
+\clearpage
+\section{Basic example verification}
+\subsection{Host tests on December 17, 2026}
+The three entry points passed C99 syntax checks with GCC 9.5.0 using host headers. Each test then built and ran the example with its software driver and simulated hardware inputs. The host exits after the observation instead of waiting indefinitely. Run the following commands from the repository root with Python 3 and GCC on the search path.
+\begin{lstlisting}[numbers=none]
+python tests/basic/run.py
+python tests/app/run.py
+\end{lstlisting}
+\captionof{table}{Host assertions for the three standalone examples.}
+{\small\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule Test & Observation & Result\\\midrule
+Panel & The ST7796 driver sent 153,600 white pixels and 2,304 red pixels. The red address window was $x=136$--183, $y=216$--263. A simulated SPI fault set the flag and released chip select. & Pass\\
+Sticks & After 64 center updates, both inputs were ready. Independent axis changes and active-low SW events produced two P1 presses and one P2 press. Holding P1 after consumption did not retrigger. & Pass\\
+Tone & The mixer produced $440\pm2$ rising midpoint crossings in 12,500 samples, followed by 1,250 idle samples at duty code 128. Simulated routing failure rejected startup. & Pass\\\bottomrule
+\end{tabularx}}
+The separate application suite passed all 14 cases. These checks measure software behavior. They do not measure LCD output, switch voltages or speaker frequency.
+
+\subsection{Target build and bench coverage}
+Two Windows desktop builds of \code{2396601} compiled and linked all three examples for the PIC24FJ64GA002 with XC16 2.10 and device pack 1.11.479. The ELF files matched byte for byte between runs. The linker reported that a smaller data model would suffice. The log and SHA-256 values are in \code{docs/validation/media/xc16-basic.txt}.
+
+\captionof{table}{PIC24 linker totals in bytes and standalone board coverage.}
+{\small\begin{tabularx}{\linewidth}{@{}lrrlY@{}}
+\toprule Example & Program & Data & Link & Standalone board run\\\midrule
+Panel & 6,840 & 8 & Pass & Not run\\
+Sticks & 5,571 & 186 & Pass & Not run\\
+Tone & 8,868 & 122 & Pass & Not run\\\bottomrule
+\end{tabularx}}
+Use \code{tests/basic/Check-XC16.cmd} to rebuild without programming the board. The ten checks in Section~\ref{sheet} used the integrated game. For separate bench tests, capture the square and SPI flag, both joystick Watch snapshots during press and release, and the tone followed by silence.
+\clearpage
+\section{Advanced example verification}\label{advanced}
+\subsection{What the examples demonstrate}
+The production game combines joystick calibration and input polling, timed game updates, frame rendering and audio. The diagnostic target exercises lower-level drawing and calibration calls separately. The input replay and mixer tests supply deterministic inputs for behavior that is difficult to isolate during a match.
+
+\captionof{table}{Verification of the advanced examples on December 17, 2026.}
+{\small\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule Example & Evidence and limits\\\midrule
+Integrated game & The team passed the ten functional checks in Section~\ref{sheet}. The application and MPLAB project match the tested \code{628f40f} sources.\\
+Peripheral diagnostic & XC16 2.10 linked \code{diagnostics.elf} for PIC24FJ64GA002 with device pack 1.11.479. The linker reported 19,959 program bytes and 1,034 data bytes. No independent board run was recorded.\\
+Input replay & GCC 9.5.0 passed center and full-scale mapping, switch bounce and one queued event. A stable low starting at 4~ms produced a press at 24~ms.\\
+Application and mixer & All 14 host cases passed. The audio case covers gain, mute, effect priority and playback. The display and round tests span six configurations.\\\bottomrule
+\end{tabularx}}
+\subsection{Reproducing the checks}
+Run \code{tests/advanced/Check-Advanced.cmd} on Windows to build the diagnostic with the installed device pack. It creates a log and ELF file without programming the board. See \code{docs/validation/media/xc16-advanced.txt} for the linker output and SHA-256. Library.pdf describes the expected stages and host replay.
+
+Run \code{python tests/advanced/coverage.py} from the repository root. The audit matched all 63 public declarations to manual entries and source calls, including one host-only function. The next two tables list one direct caller per function. A source reference alone cannot show which paths ran on hardware.
+
+\textbf{Caller key.} The game uses \code{code/app/main.c} and \code{code/app/view.c}. The board adapter is \code{code/board/board.c}. Diagnostic and replay sources are in \code{examples/advanced/}. The other callers are \code{examples/display/panel_check.c} and \code{tests/audio/test.c}.
+\input{coverage.tex}
+\end{document}

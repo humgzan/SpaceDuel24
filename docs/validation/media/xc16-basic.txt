@@ -1,0 +1,148 @@
+PIC24FJ64GA002 - 12/17/2026 Thu 20:33:11.17
+Checking compiler startup before reading project files.
+elf-gcc.exe (Microchip Technology) 4.5.1 (XC16, Microchip v2.10)  (A) Build date: Mar 27 2023
+Part support version: 2.10 (A)
+__XC16_VERSION__ == 2010
+Copyright (C) 2010 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+Building panel
+
+
+xc16-ld 2.10 (z)
+
+Default Code Model: Small
+Default Data Model: Large
+Default Scalar Model: Small
+
+"program" Memory  [Origin = 0x200, Length = 0xa9fc]
+
+section                    address   length (PC units)   length (bytes) (dec)
+-------                    -------   -----------------   --------------------
+.text                        0x200               0x1e2           0x2d3  (723)
+.text                        0x3e2               0xfb8          0x1794  (6036)
+.init.delay32               0x139a                0x1c            0x2a  (42)
+.dinit                      0x13b6                0x1a            0x27  (39)
+
+                 Total "program" memory used (bytes):         0x1ab8  (6840) 10%
+
+
+"data" Memory  [Origin = 0x800, Length = 0x2000]
+
+section                    address      alignment gaps    total length  (dec)
+-------                    -------      --------------    -------------------
+.nbss                        0x800                   0             0x8  (8)
+
+                 Total "data" memory used (bytes):            0x8  (8) <1%
+
+
+Dynamic Memory Usage
+
+region                     address                      maximum length  (dec)
+------                     -------                      ---------------------
+heap                             0                                   0  (0)
+stack                        0x808                              0x1ff8  (8184)
+
+                 Maximum dynamic memory (bytes):         0x1ff8  (8184)
+
+Info: Project is using a large data memory model when small data memory model is sufficient.
+
+
+Info: Loading file: C:/Program Files/Microchip/MPLABX/v6.35/packs/Microchip/PIC24F-GA-GB_DFP/1.11.479/xc16/bin/../support/PIC24F/gld\\p24FJ64GA002.gld
+PASS XC16 link panel
+Building sticks
+
+
+xc16-ld 2.10 (z)
+
+Default Code Model: Small
+Default Data Model: Large
+Default Scalar Model: Small
+
+"program" Memory  [Origin = 0x200, Length = 0xa9fc]
+
+section                    address   length (PC units)   length (bytes) (dec)
+-------                    -------   -----------------   --------------------
+.text                        0x200               0x1e2           0x2d3  (723)
+.text                        0x3e2               0xc8c          0x12d2  (4818)
+.dinit                      0x106e                0x14            0x1e  (30)
+
+                 Total "program" memory used (bytes):         0x15c3  (5571) 8%
+
+
+"data" Memory  [Origin = 0x800, Length = 0x2000]
+
+section                    address      alignment gaps    total length  (dec)
+-------                    -------      --------------    -------------------
+.nbss                        0x800                   0            0x18  (24)
+.bss                         0x818                   0            0xa2  (162)
+
+                 Total "data" memory used (bytes):           0xba  (186) 2%
+
+
+Dynamic Memory Usage
+
+region                     address                      maximum length  (dec)
+------                     -------                      ---------------------
+heap                             0                                   0  (0)
+stack                        0x8ba                              0x1f46  (8006)
+
+                 Maximum dynamic memory (bytes):         0x1f46  (8006)
+
+Info: Project is using a large data memory model when small data memory model is sufficient.
+
+
+Info: Loading file: C:/Program Files/Microchip/MPLABX/v6.35/packs/Microchip/PIC24F-GA-GB_DFP/1.11.479/xc16/bin/../support/PIC24F/gld\\p24FJ64GA002.gld
+PASS XC16 link sticks
+Building tone
+
+
+xc16-ld 2.10 (z)
+
+Default Code Model: Small
+Default Data Model: Large
+Default Scalar Model: Small
+
+"program" Memory  [Origin = 0x200, Length = 0xa9fc]
+
+section                    address   length (PC units)   length (bytes) (dec)
+-------                    -------   -----------------   --------------------
+.text                        0x200               0x20c           0x312  (786)
+.const                       0x40c               0x18a           0x24f  (591)
+.text                        0x596              0x135e          0x1d0d  (7437)
+.dinit                      0x18f4                0x24            0x36  (54)
+
+                 Total "program" memory used (bytes):         0x22a4  (8868) 13%
+
+
+"data" Memory  [Origin = 0x800, Length = 0x2000]
+
+section                    address      alignment gaps    total length  (dec)
+-------                    -------      --------------    -------------------
+.ndata                       0x800                   0             0x6  (6)
+.nbss                        0x806                   0             0x8  (8)
+.bss                         0x80e                   0            0x6c  (108)
+
+                 Total "data" memory used (bytes):           0x7a  (122) 1%
+
+
+Dynamic Memory Usage
+
+region                     address                      maximum length  (dec)
+------                     -------                      ---------------------
+heap                             0                                   0  (0)
+stack                        0x87a                              0x1f86  (8070)
+
+                 Maximum dynamic memory (bytes):         0x1f86  (8070)
+
+Info: Project is using a large data memory model when small data memory model is sufficient.
+
+
+Info: Loading file: C:/Program Files/Microchip/MPLABX/v6.35/packs/Microchip/PIC24F-GA-GB_DFP/1.11.479/xc16/bin/../support/PIC24F/gld\\p24FJ64GA002.gld
+PASS XC16 link tone
+PASS all three XC16 links
+
+SHA-256 (identical in both desktop builds of 2396601)
+789b6a4086aad0ef82ae7728ec49820c65f4f7c0d189a7cb89165d3e202834e5  panel.elf
+0b6dc5b990fc813286922581e2664953f7430635abe1bbaac903c7d4a8be3062  sticks.elf
+77dde8ab222916cb0347dbad90883b7720dcc0a71bb54fbc4e6757fe1b364f44  tone.elf

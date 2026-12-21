@@ -1,3 +1,9 @@
+/**
+ * @file audio.c
+ * @brief Music and effects using Timer2, OC1 and Timer3. Implementation.
+ * @details See docs/architecture.md and docs/resources.md for integration boundaries.
+ * @note AI-assisted documentation and refactoring. See docs/contributions.md.
+ */
 /* SpaceDuel24 four-voice, allocation-free audio synthesizer.
  * AI-assisted draft; see docs/audio/integration.md for ownership and validation.
  * PIC24: Timer2/OC1 emit 62.5 kHz PWM; Timer3 computes one sample every 80 us.
@@ -7,11 +13,14 @@
  * this API from arbitrary ISRs or concurrent host threads. The generated demo is
  * a special single-threaded scheduler, not the production integration pattern.
  */
+
 #include "audio.h"
 #include <string.h>
+
 #ifndef AUDIO_HOST_TEST
 #include <xc.h>
 #endif
+
 
 /* DDS phase wraps modulo 65536; duration conversion truncates fractional samples.
  * The public 5000 ms limit fits the 16-bit sample counter (62500 samples). */
@@ -25,10 +34,10 @@ enum { SQUARE, TRIANGLE, NOISE, SINE };
 enum { MELODY, EFFECT_A, EFFECT_B, BASS, VOICES };
 
 static const int8_t sine[32] = {
-       0,  25,  49,  71,  90, 106, 117, 125,
-     127, 125, 117, 106,  90,  71,  49,  25,
-       0, -25, -49, -71, -90,-106,-117,-125,
-    -127,-125,-117,-106, -90, -71, -49, -25
+       0,   25,   49,   71,   90,  106,  117,  125,
+     127,  125,  117,  106,   90,   71,   49,   25,
+       0,  -25,  -49,  -71,  -90, -106, -117, -125,
+    -127, -125, -117, -106,  -90,  -71,  -49,  -25
 };
 
 /* Immutable segment: DDS increment, duration in samples, signed sweep per
@@ -52,87 +61,88 @@ typedef struct {
 
 /* Original melodies/effects; sweep is phase-increment change per 16 samples (1.28 ms). */
 static const Segment battle[] = {
-    SEG(660,140,0,TRIANGLE,85,0),
-    SEG(440,140,0,TRIANGLE,85,0),
-    SEG(523,140,0,TRIANGLE,85,0),
-    SEG(440,140,0,TRIANGLE,85,0),
-    SEG(588,140,0,TRIANGLE,85,0),
-    SEG(392,140,0,TRIANGLE,85,0),
-    SEG(494,140,0,TRIANGLE,85,0),
-    SEG(392,140,0,TRIANGLE,85,0),
-    SEG(523,140,0,TRIANGLE,85,0),
-    SEG(660,140,0,TRIANGLE,85,0),
-    SEG(440,140,0,TRIANGLE,85,0),
-    SEG(0,140,0,TRIANGLE,0,0)
+    SEG(660, 140, 0, TRIANGLE, 85, 0),
+    SEG(440, 140, 0, TRIANGLE, 85, 0),
+    SEG(523, 140, 0, TRIANGLE, 85, 0),
+    SEG(440, 140, 0, TRIANGLE, 85, 0),
+    SEG(588, 140, 0, TRIANGLE, 85, 0),
+    SEG(392, 140, 0, TRIANGLE, 85, 0),
+    SEG(494, 140, 0, TRIANGLE, 85, 0),
+    SEG(392, 140, 0, TRIANGLE, 85, 0),
+    SEG(523, 140, 0, TRIANGLE, 85, 0),
+    SEG(660, 140, 0, TRIANGLE, 85, 0),
+    SEG(440, 140, 0, TRIANGLE, 85, 0),
+    SEG(  0, 140, 0, TRIANGLE,  0, 0)
 };
 
 static const Segment bass[] = {
-    SEG(330,560,0,SINE,70,0),
-    SEG(294,560,0,SINE,70,0),
-    SEG(392,560,0,SINE,70,0)
+    SEG(330, 560, 0, SINE, 70, 0),
+    SEG(294, 560, 0, SINE, 70, 0),
+    SEG(392, 560, 0, SINE, 70, 0)
 };
 
 static const Segment shot1[] = {
-    SEG(2200,105,-85,SQUARE,240,1)
+    SEG(2200, 105, -85, SQUARE, 240, 1)
 };
 
 static const Segment shot2[] = {
-    SEG(1500,125,-45,TRIANGLE,250,1)
+    SEG(1500, 125, -45, TRIANGLE, 250, 1)
 };
 
 static const Segment hit[] = {
-    SEG(980,65,-55,SQUARE,220,2),
-    SEG(1200,85,-35,NOISE,180,2)
+    SEG( 980, 65, -55, SQUARE, 220, 2),
+    SEG(1200, 85, -35, NOISE,  180, 2)
 };
 
 static const Segment explosion[] = {
-    SEG(2200,110,-40,NOISE,255,1),
-    SEG(1200,220,-12,NOISE,170,1),
-    SEG(650,100,0,NOISE,55,1)
+    SEG(2200, 110, -40, NOISE, 255, 1),
+    SEG(1200, 220, -12, NOISE, 170, 1),
+    SEG( 650, 100,   0, NOISE,  55, 1)
 };
 
 static const Segment countdown[] = {
-    SEG(880,100,0,TRIANGLE,200,1)
+    SEG(880, 100, 0, TRIANGLE, 200, 1)
 };
 
 static const Segment timeout[] = {
-    SEG(523,150,0,TRIANGLE,220,0),
-    SEG(392,150,0,TRIANGLE,220,0),
-    SEG(440,350,0,TRIANGLE,220,1)
+    SEG(523, 150, 0, TRIANGLE, 220, 0),
+    SEG(392, 150, 0, TRIANGLE, 220, 0),
+    SEG(440, 350, 0, TRIANGLE, 220, 1)
 };
 
 static const Segment victory[] = {
-    SEG(523,120,0,TRIANGLE,220,0),
-    SEG(659,120,0,TRIANGLE,220,0),
-    SEG(784,120,0,TRIANGLE,220,0),
-    SEG(1047,350,0,TRIANGLE,220,1)
+    SEG( 523, 120, 0, TRIANGLE, 220, 0),
+    SEG( 659, 120, 0, TRIANGLE, 220, 0),
+    SEG( 784, 120, 0, TRIANGLE, 220, 0),
+    SEG(1047, 350, 0, TRIANGLE, 220, 1)
 };
 
 static const Segment start[] = {
-    SEG(440,100,0,SQUARE,180,1),
-    SEG(660,100,0,SQUARE,180,1),
-    SEG(880,180,0,SQUARE,180,1)
+    SEG(440, 100, 0, SQUARE, 180, 1),
+    SEG(660, 100, 0, SQUARE, 180, 1),
+    SEG(880, 180, 0, SQUARE, 180, 1)
 };
 
 static const struct {
     const Segment *seq;
     uint8_t size, priority;
 } effects[] = {
-
-    {shot1,COUNT(shot1),1},
-    {shot2,COUNT(shot2),1},
-    {hit,COUNT(hit),2},
-    {explosion,COUNT(explosion),3},
-    {countdown,COUNT(countdown),2},
-    {timeout,COUNT(timeout),4},
-    {victory,COUNT(victory),4},
-    {start,COUNT(start),3}
+    {shot1,     COUNT(shot1),     1},
+    {shot2,     COUNT(shot2),     1},
+    {hit,       COUNT(hit),       2},
+    {explosion, COUNT(explosion), 3},
+    {countdown, COUNT(countdown), 2},
+    {timeout,   COUNT(timeout),   4},
+    {victory,   COUNT(victory),   4},
+    {start,     COUNT(start),     3}
 };
 
 
 static Voice voice[VOICES];
 static Segment tones[2];
-static uint8_t master = AUDIO_DEFAULT_MASTER_VOLUME, music = AUDIO_DEFAULT_MUSIC_VOLUME, sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
+static uint8_t master = AUDIO_DEFAULT_MASTER_VOLUME,
+               music = AUDIO_DEFAULT_MUSIC_VOLUME,
+               sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
 static uint8_t music_gain, effect_gain;
 static bool muted, initialized;
 
@@ -268,9 +278,36 @@ static int16_t oscillator(Voice *v)
 }
 
 
-/* Each group product fits a signed 16-bit integer. Clip only after gain. */
+/* Q7 music trim: +5.8 dB solo. While effects play, leave headroom for
+ * their transients. Slew over samples to avoid abrupt volume changes. */
+#define MUSIC_SOLO_Q7 250
+#define MUSIC_UNDER_FX_Q7 104
+static int16_t music_trim = MUSIC_SOLO_Q7;
+
+/* Preserve the low-level mix. Above 100 counts, compress the excess d
+ * to 27*d/(27+d), rounded to the nearest count. The curve is symmetric
+ * and approaches the PWM limit gradually. With the current voices the
+ * numerator fits in 16 bits. Only peaks take the division path. */
+static int16_t limit_peak(int16_t value)
+{
+    uint16_t excess, divisor, increment;
+    int16_t output;
+
+    if (value >= -100 && value <= 100)
+        return value;
+
+    excess = (uint16_t)(value < 0 ? -value : value) - 100u;
+    divisor = 27u + excess;
+    increment = (27u * excess + (divisor >> 1)) / divisor;
+    output = (int16_t)(100u + increment);
+    return value < 0 ? -output : output;
+}
+
+/* Render four voices, then combine the two independently scaled groups. */
 static uint8_t sample(void)
 {
+    int16_t target = (effect_gain && (voice[EFFECT_A].active || voice[EFFECT_B].active))
+                   ? MUSIC_UNDER_FX_Q7 : MUSIC_SOLO_Q7;
     int16_t m = oscillator(&voice[MELODY]);
     int16_t a = oscillator(&voice[EFFECT_A]);
     int16_t b = oscillator(&voice[EFFECT_B]);
@@ -281,16 +318,22 @@ static uint8_t sample(void)
     if (muted)
         return 128u;
 
-    y = (int16_t)(((m + bass_sample) * (int16_t)music_gain) / 128
-                + ((a + b) * (int16_t)effect_gain) / 128);
+    /* Fast attack (~3 ms), slower recovery (~12 ms) at 12.5 kHz. */
+    if (music_trim > target) {
+        music_trim -= 4;
+        if (music_trim < target)
+            music_trim = target;
+    } else if (music_trim < target) {
+        ++music_trim;
+    }
 
-    if (y > 127)
-        y = 127;
-    if (y < -127)
-        y = -127;
+    int16_t music_sample = ((m + bass_sample) * (int16_t)music_gain) / 128;
+    y = (int16_t)(((int32_t)music_sample * music_trim) / 128)
+      + ((a + b) * (int16_t)effect_gain) / 128;
 
-    return (uint8_t)(128 + y);
+    return (uint8_t)(128 + limit_peak(y));
 }
+
 
 #ifndef AUDIO_HOST_TEST
 /* auto_psv permits const-table access. Clear the flag on entry so a new flag
@@ -341,6 +384,7 @@ bool audio_init(uint32_t hz)
 #endif
 
     memset(voice, 0, sizeof voice);
+    music_trim = MUSIC_SOLO_Q7;
     master = AUDIO_DEFAULT_MASTER_VOLUME;
     music = AUDIO_DEFAULT_MUSIC_VOLUME;
     sfx = AUDIO_DEFAULT_EFFECT_VOLUME;
@@ -353,6 +397,7 @@ bool audio_init(uint32_t hz)
     T3CONbits.TON = 1;
     IEC0bits.T3IE = 1;
 #endif
+
     return true;
 }
 
@@ -361,6 +406,7 @@ void audio_reset(void)
 {
     uint16_t k = lock();
     memset(voice, 0, sizeof voice);
+    music_trim = MUSIC_SOLO_Q7;
     unlock(k);
 }
 
@@ -369,6 +415,7 @@ void audio_reset(void)
 void audio_start_music(AudioTrack track)
 {
     uint16_t k;
+
     if (!initialized || track != AUDIO_TRACK_BATTLE)
         return;
 
@@ -393,6 +440,7 @@ void audio_stop_music(void)
 static int choose(uint8_t priority)
 {
     int i;
+
     if (!voice[EFFECT_A].active)
         return EFFECT_A;
     if (!voice[EFFECT_B].active)
@@ -407,6 +455,7 @@ bool audio_play_effect(AudioEffect e)
 {
     int i;
     uint16_t k;
+
     if (!initialized || (unsigned)e >= AUDIO_EFFECT_COUNT)
         return false;
 
@@ -425,6 +474,7 @@ bool audio_play_tone(uint16_t hz, uint16_t duration)
     int i;
     uint16_t k;
     Segment tone;
+
     if (!initialized || hz < 100 || hz > 3000 || !duration || duration > 5000)
         return false;
 

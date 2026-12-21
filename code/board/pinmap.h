@@ -1,3 +1,9 @@
+/**
+ * @file pinmap.h
+ * @brief Board-specific GPIO, ADC channel and PPS assignments. Public interface.
+ * @details See docs/architecture.md and docs/resources.md for integration boundaries.
+ * @note AI-assisted documentation and refactoring. See docs/contributions.md.
+ */
 #ifndef SPACE_DUEL_24_PINMAP_H
 #define SPACE_DUEL_24_PINMAP_H
 
@@ -30,5 +36,28 @@
 #define INPUT_P2_FIRE_TRIS TRISAbits.TRISA4
 #define INPUT_P1_FIRE_LEVEL PORTBbits.RB4
 #define INPUT_P2_FIRE_LEVEL PORTAbits.RA4
+
+
+/** @name Audio and TFT register aliases for the 28-pin board
+ *  @{
+ */
+#define AUDIO_LAT              LATBbits.LATB7
+#define AUDIO_TRIS             TRISBbits.TRISB7
+#define AUDIO_PPS              RPOR3bits.RP7R
+#define LCD_SCK_PPS            RPOR4bits.RP8R
+#define LCD_MOSI_PPS           RPOR4bits.RP9R
+#define LCD_RESET_DIGITAL      AD1PCFGbits.PCFG12
+#define LCD_CS                 _LATB10
+#define LCD_DC                 _LATB11
+#define LCD_RST                _LATB12
+#define LCD_SCK_TRIS           _TRISB8
+#define LCD_MOSI_TRIS          _TRISB9
+#define LCD_CS_TRIS            _TRISB10
+#define LCD_DC_TRIS            _TRISB11
+#define LCD_RST_TRIS           _TRISB12
+#define BOARD_PPS_OC1 18u      /**< Audio PWM on RP7. */
+#define BOARD_PPS_SCK1OUT 8u   /**< SPI1 clock on RP8. */
+#define BOARD_PPS_SDO1 7u      /**< SPI1 data on RP9. */
+/** @} */
 
 #endif

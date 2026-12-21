@@ -1,0 +1,69 @@
+# Public API coverage matrix
+
+One direct call per function, checked against the example listed in Library.pdf. Line numbers refer to this checkout. This is source coverage, not execution coverage. audio_test_sample is host-only. See [Validation.pdf](../../Submission/Documentation/Appendices/Validation.pdf) for results.
+
+| Header | Function | Example and line |
+|---|---|---|
+| game.h | `game_init` | [code/app/main.c#172](../../code/app/main.c#L172) |
+| game.h | `game_update` | [code/app/main.c#44](../../code/app/main.c#L44) |
+| view.h | `view_begin` | [code/app/main.c#161](../../code/app/main.c#L161) |
+| view.h | `view_tick` | [code/app/main.c#206](../../code/app/main.c#L206) |
+| board.h | `board_clock_init` | [code/app/main.c#188](../../code/app/main.c#L188) |
+| board.h | `board_millis` | [code/app/main.c#112](../../code/app/main.c#L112) |
+| board.h | `board_audio_pin_init` | [code/app/main.c#196](../../code/app/main.c#L196) |
+| board.h | `board_inputs_init` | [code/app/main.c#92](../../code/app/main.c#L92) |
+| board.h | `board_inputs_poll` | [code/app/main.c#95](../../code/app/main.c#L95) |
+| board.h | `Siqi_PinsInit` | [code/app/main.c#189](../../code/app/main.c#L189) |
+| adc.h | `adc_init` | [code/board/board.c#44](../../code/board/board.c#L44) |
+| adc.h | `adc_read` | [code/board/board.c#28](../../code/board/board.c#L28) |
+| spi.h | `Siqi_SPI_Init` | [code/app/main.c#190](../../code/app/main.c#L190) |
+| spi.h | `Siqi_SPI_HasError` | [examples/advanced/diagnostics.c#64](../../examples/advanced/diagnostics.c#L64) |
+| spi.h | `Siqi_SPI_Transfer` | [examples/advanced/diagnostics.c#62](../../examples/advanced/diagnostics.c#L62) |
+| spi.h | `Siqi_SPI_WriteBuffer` | [examples/advanced/diagnostics.c#63](../../examples/advanced/diagnostics.c#L63) |
+| audio.h | `audio_init` | [code/app/main.c#196](../../code/app/main.c#L196) |
+| audio.h | `audio_reset` | [code/app/main.c#52](../../code/app/main.c#L52) |
+| audio.h | `audio_start_music` | [code/app/main.c#178](../../code/app/main.c#L178) |
+| audio.h | `audio_stop_music` | [tests/audio/test.c#113](../../tests/audio/test.c#L113) |
+| audio.h | `audio_play_effect` | [code/app/main.c#54](../../code/app/main.c#L54) |
+| audio.h | `audio_play_tone` | [tests/audio/test.c#27](../../tests/audio/test.c#L27) |
+| audio.h | `audio_set_master_volume` | [tests/audio/test.c#110](../../tests/audio/test.c#L110) |
+| audio.h | `audio_set_music_volume` | [tests/audio/test.c#117](../../tests/audio/test.c#L117) |
+| audio.h | `audio_set_effect_volume` | [tests/audio/test.c#118](../../tests/audio/test.c#L118) |
+| audio.h | `audio_set_mute` | [tests/audio/test.c#103](../../tests/audio/test.c#L103) |
+| audio.h | `audio_is_playing` | [tests/audio/test.c#38](../../tests/audio/test.c#L38) |
+| audio.h | `audio_test_sample` | [tests/audio/test.c#9](../../tests/audio/test.c#L9) |
+| joystick.h | `joystick_default_config` | [code/app/main.c#197](../../code/app/main.c#L197) |
+| joystick.h | `joystick_init` | [examples/advanced/input_trace.c#32](../../examples/advanced/input_trace.c#L32) |
+| joystick.h | `joystick_update` | [examples/advanced/input_trace.c#35](../../examples/advanced/input_trace.c#L35) |
+| joystick.h | `joystick_get_player` | [code/app/main.c#96](../../code/app/main.c#L96) |
+| joystick.h | `joystick_take_fire` | [code/app/main.c#135](../../code/app/main.c#L135) |
+| joystick.h | `joystick_reset_fire` | [code/app/main.c#169](../../code/app/main.c#L169) |
+| joystick.h | `joystick_set_calibration` | [examples/advanced/diagnostics.c#38](../../examples/advanced/diagnostics.c#L38) |
+| joystick.h | `joystick_recalibrate` | [examples/advanced/diagnostics.c#39](../../examples/advanced/diagnostics.c#L39) |
+| joystick.h | `joystick_map_axis` | [examples/advanced/input_trace.c#21](../../examples/advanced/input_trace.c#L21) |
+| joystick.h | `joystick_button_init` | [examples/advanced/input_trace.c#24](../../examples/advanced/input_trace.c#L24) |
+| joystick.h | `joystick_button_update` | [examples/advanced/input_trace.c#25](../../examples/advanced/input_trace.c#L25) |
+| st7796.h | `Siqi_ST7796_Init` | [code/app/main.c#191](../../code/app/main.c#L191) |
+| st7796.h | `Siqi_ST7796_SetService` | [code/app/main.c#199](../../code/app/main.c#L199) |
+| st7796.h | `Siqi_ST7796_Service` | [examples/advanced/diagnostics.c#25](../../examples/advanced/diagnostics.c#L25) |
+| st7796.h | `Siqi_ST7796_FillRect` | [examples/display/panel_check.c#20](../../examples/display/panel_check.c#L20) |
+| st7796.h | `Siqi_ST7796_FillScreen` | [examples/advanced/diagnostics.c#67](../../examples/advanced/diagnostics.c#L67) |
+| st7796.h | `Siqi_ST7796_DrawSprite16` | [examples/advanced/diagnostics.c#68](../../examples/advanced/diagnostics.c#L68) |
+| renderer.h | `Renderer_Init` | [code/app/main.c#192](../../code/app/main.c#L192) |
+| renderer.h | `Renderer_UpdateBackground` | [code/app/view.c#114](../../code/app/view.c#L114) |
+| renderer.h | `Renderer_SetHP` | [examples/advanced/diagnostics.c#76](../../examples/advanced/diagnostics.c#L76) |
+| renderer.h | `Renderer_SetHearts` | [examples/advanced/diagnostics.c#77](../../examples/advanced/diagnostics.c#L77) |
+| renderer.h | `Renderer_SetEnergy` | [examples/advanced/diagnostics.c#78](../../examples/advanced/diagnostics.c#L78) |
+| renderer.h | `Renderer_SetTimer` | [examples/advanced/diagnostics.c#79](../../examples/advanced/diagnostics.c#L79) |
+| renderer.h | `Renderer_DrawFrame` | [code/app/view.c#112](../../code/app/view.c#L112) |
+| renderer.h | `Renderer_DrawShip` | [examples/advanced/diagnostics.c#75](../../examples/advanced/diagnostics.c#L75) |
+| renderer.h | `Renderer_ClearShip` | [examples/advanced/diagnostics.c#85](../../examples/advanced/diagnostics.c#L85) |
+| renderer.h | `Renderer_MoveShip` | [examples/advanced/diagnostics.c#83](../../examples/advanced/diagnostics.c#L83) |
+| renderer.h | `Renderer_DrawBullet` | [examples/advanced/diagnostics.c#80](../../examples/advanced/diagnostics.c#L80) |
+| renderer.h | `Renderer_ClearBullet` | [examples/advanced/diagnostics.c#82](../../examples/advanced/diagnostics.c#L82) |
+| renderer.h | `Renderer_SpawnSpark` | [code/app/view.c#116](../../code/app/view.c#L116) |
+| renderer.h | `Renderer_DestroyShip` | [code/app/view.c#90](../../code/app/view.c#L90) |
+| renderer.h | `Renderer_UpdateEffects` | [code/app/view.c#120](../../code/app/view.c#L120) |
+| renderer.h | `Renderer_ShowResult` | [code/app/view.c#94](../../code/app/view.c#L94) |
+| renderer.h | `Renderer_ResultVisible` | [code/app/view.c#103](../../code/app/view.c#L103) |
+| renderer.h | `Renderer_UpdateResult` | [code/app/view.c#122](../../code/app/view.c#L122) |

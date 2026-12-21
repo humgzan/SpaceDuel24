@@ -6,6 +6,7 @@
                    projectFiles="true">
       <logicalFolder name="app" displayName="app" projectFiles="true">
         <itemPath>../code/app/game.h</itemPath>
+        <itemPath>../code/app/view.h</itemPath>
       </logicalFolder>
       <logicalFolder name="audio" displayName="audio" projectFiles="true">
         <itemPath>../code/audio/audio.h</itemPath>
@@ -13,17 +14,15 @@
       <logicalFolder name="board" displayName="board" projectFiles="true">
         <itemPath>../code/board/board.h</itemPath>
         <itemPath>../code/board/pinmap.h</itemPath>
-        <itemPath>../code/board/siqi_pins.h</itemPath>
       </logicalFolder>
       <logicalFolder name="display" displayName="display" projectFiles="true">
         <itemPath>../code/display/renderer.h</itemPath>
-        <itemPath>../code/display/siqi_st7796.h</itemPath>
+        <itemPath>../code/display/st7796.h</itemPath>
         <itemPath>../code/display/graphics_assets.h</itemPath>
       </logicalFolder>
       <logicalFolder name="drivers" displayName="drivers" projectFiles="true">
         <itemPath>../code/drivers/adc.h</itemPath>
         <itemPath>../code/drivers/spi.h</itemPath>
-        <itemPath>../code/drivers/siqi_spi.h</itemPath>
       </logicalFolder>
       <logicalFolder name="joystick" displayName="joystick" projectFiles="true">
         <itemPath>../code/joystick/joystick.h</itemPath>
@@ -44,6 +43,7 @@
                    projectFiles="true">
       <logicalFolder name="app" displayName="app" projectFiles="true">
         <itemPath>../code/app/game.c</itemPath>
+        <itemPath>../code/app/view.c</itemPath>
         <itemPath>../code/app/main.c</itemPath>
       </logicalFolder>
       <logicalFolder name="audio" displayName="audio" projectFiles="true">
@@ -52,16 +52,14 @@
       <logicalFolder name="board" displayName="board" projectFiles="true">
         <itemPath>../code/board/board.c</itemPath>
         <itemPath>../code/board/config_bits.c</itemPath>
-        <itemPath>../code/board/siqi_pins.c</itemPath>
       </logicalFolder>
       <logicalFolder name="display" displayName="display" projectFiles="true">
         <itemPath>../code/display/renderer.c</itemPath>
-        <itemPath>../code/display/siqi_st7796.c</itemPath>
+        <itemPath>../code/display/st7796.c</itemPath>
       </logicalFolder>
       <logicalFolder name="drivers" displayName="drivers" projectFiles="true">
         <itemPath>../code/drivers/adc.c</itemPath>
         <itemPath>../code/drivers/spi.c</itemPath>
-        <itemPath>../code/drivers/siqi_spi.c</itemPath>
       </logicalFolder>
       <logicalFolder name="joystick" displayName="joystick" projectFiles="true">
         <itemPath>../code/joystick/joystick.c</itemPath>
@@ -153,7 +151,7 @@
         <property key="oXC16gcc-sfr-warn" value="false"/>
         <property key="oXC16gcc-smar-io-lvl" value="1"/>
         <property key="oXC16gcc-smart-io-fmt" value=""/>
-        <property key="optimization-level" value="0"/>
+        <property key="optimization-level" value="1"/>
         <property key="post-instruction-scheduling" value="default"/>
         <property key="pre-instruction-scheduling" value="default"/>
         <property key="preprocessor-macros" value=""/>

@@ -1,3 +1,9 @@
+/**
+ * @file adc.c
+ * @brief Bounded ADC1 acquisition. Implementation.
+ * @details See docs/architecture.md and docs/resources.md for integration boundaries.
+ * @note AI-assisted documentation and refactoring. See docs/contributions.md.
+ */
 /* Generated with OpenAI Codex assistance for Puzehan's input module. */
 #include "adc.h"
 #include <stddef.h>

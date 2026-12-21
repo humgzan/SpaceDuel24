@@ -2,12 +2,15 @@
 #include <assert.h>
 #include <string.h>
 #include "../../code/display/renderer.h"
-#include "../../code/display/siqi_st7796.h"
+#include "../../code/display/st7796.h"
 #include "../../code/display/graphics_assets.h"
 
 #if RENDERER_SHOTS != 8
 #error Match the eight application projectile slots per player
 #endif
+
+/* Host stub for the cooperative LCD callback. */
+void Siqi_ST7796_Service(void) { }
 
 static uint16_t pixels[480][320], baseline[480][320];
 static unsigned clears, writes;
@@ -81,5 +84,29 @@ int renderer_slots_test(void)
     check_frame(&f);
     assert(!memcmp(baseline,pixels,sizeof pixels));
     assert(clears==1);
+
+    /* AI-assisted regression for PR #12. Inverse-map the visible banner
+     * from screen coordinates into the five original letter bitmaps. */
+    Renderer_ShowResult(RENDERER_DRAW);
+    assert(Renderer_ResultVisible());
+    const uint16_t *glyph[] = {Bitmap_P, Bitmap_E, Bitmap_A, Bitmap_C, Bitmap_E};
+    const int start[] = {126, 177, 222, 270, 321};
+    const int width[] = {39, 33, 36, 39, 33};
+    for (int y = 126; y < 354; ++y) {
+        int i = 4;
+        while (y < start[i]) --i;
+        int offset = y - start[i];
+        for (int x = 136; x < 184; ++x) {
+            int row = (183 - x) / 3;
+            int ink = offset < width[i] && (glyph[i][row] & (0x8000u >> (offset / 3)));
+            assert((pixels[y][x] == COLOR_BLUE) == ink);
+        }
+    }
+    memcpy(baseline, pixels, sizeof pixels);
+    for (unsigned phase = 1; phase <= 10; ++phase) {
+        Renderer_UpdateResult(180u * phase);
+        for (int y = 126; y < 354; ++y)
+            assert(!memcmp(&pixels[y][136], &baseline[y][136], 48 * sizeof(uint16_t)));
+    }
     return 0;
 }
